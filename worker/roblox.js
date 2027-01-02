@@ -19,10 +19,10 @@ let known = new Map([[KEY.kid, KEY]]);
 let looked = 0; // when it asked Roblox for them, as long as this copy of the Worker lives
 
 /** The key with this name. Roblox can change them, so it looks again after an hour, and for one that it doesn't know. */
-async function keyNamed(name, roblox) {
+async function keyNamed(name) {
   const old = Date.now() - looked;
   if (old > HOUR || (!known.has(name) && old > MINUTE)) {
-    const answer = await fetch(`${roblox}v1/certs`).catch((problem) => ({ status: problem.message }));
+    const answer = await fetch(`${ROBLOX}v1/certs`).catch((problem) => ({ status: problem.message }));
     if (answer.ok) {
       known = new Map((await answer.json()).keys.map((key) => [key.kid, key]));
       looked = Date.now();
@@ -49,8 +49,7 @@ async function namesOf(id, said) {
 }
 
 /** Gives { id, username, name }, or { wrong } with what is wrong with the letter. */
-export async function whoIs(token, env = {}) {
-  const roblox = env.ROBLOX ?? ROBLOX; // only the tests have another one
+export async function whoIs(token) {
   const parts = String(token).split('.');
   let head, said, signature;
   try {
@@ -59,7 +58,7 @@ export async function whoIs(token, env = {}) {
     return { wrong: 'form' };
   }
   if (parts.length !== 3 || head?.alg !== 'ES256') return { wrong: 'form' };
-  const key = await keyNamed(head.kid, roblox);
+  const key = await keyNamed(head.kid);
   if (!key) return { wrong: 'key' };
   const real = await crypto.subtle.verify(
     { name: 'ECDSA', hash: 'SHA-256' },
@@ -68,7 +67,7 @@ export async function whoIs(token, env = {}) {
     new TextEncoder().encode(`${parts[0]}.${parts[1]}`),
   );
   if (!real) return { wrong: 'signature' };
-  if (said.iss !== roblox) return { wrong: 'sender' };
+  if (said.iss !== ROBLOX) return { wrong: 'sender' };
   if (![said.aud].flat().includes(CLIENT)) return { wrong: 'not for HiveHub' };
   if (!(said.exp * 1000 > Date.now())) return { wrong: 'too old' };
   const id = Number(said.sub);

@@ -1,10 +1,10 @@
 """Trades: somebody answers a listing in the Market. That is the buyer when it's for sale, and the seller when somebody wants to
 have it. This says what you see of that, and brings both of you to the same server of the game.
 
-What the states mean is in migrations/market/ (0002 and 0006). Every time that something changes, all of your trades come again
-over the line (line.py). After a yes, both have two minutes to click Join. Nobody goes anywhere before both did that. Then the
-buyer goes to the server of the seller, or else the seller to the one of the buyer. When neither is possible, or when there is
-no room, both go to a server that is almost empty.
+What the states mean is in worker/tables.js. Every time that something changes, all of your trades come again over the line
+(line.py). After a yes, both have two minutes to click Join. Nobody goes anywhere before both did that. Then the buyer goes to
+the server of the seller, or else the seller to the one of the buyer. When neither is possible, or when there is no room, both
+go to a server that is almost empty.
 
 What happens when somebody doesn't answer, doesn't come or says no to their own price is for Cloudflare to say (worker/rules.js).
 This only shows that, with how much time there is, and it says it before you click.
@@ -66,8 +66,7 @@ class Trade(NamedTuple):
     asked: bool  # you answered the listing. So the other one put it there, and says yes or no
     state: str
     server: str  # where to meet
-    other: str  # the number of the other one at Roblox
-    name: str
+    name: str  # of the other one
     username: str
     online: bool  # whether the other one has HiveHub open
     rep: int
@@ -83,11 +82,6 @@ class Trade(NamedTuple):
     said: str = ""  # who says that it's done: "me" or "other"
     fault: str = ""  # by who it went wrong: "me", "other", "both" or "nobody"
     times: int = 0  # so many times in a row that happened by you, with the same thing
-
-    @property
-    def key(self) -> tuple[int, bool]:
-        """You can be on both sides, when you try it with yourself."""
-        return self.number, self.selling
 
     @property
     def stage(self) -> str:
@@ -117,7 +111,7 @@ def read_trade(said: dict) -> Trade | None:
         if not goods:
             return None
         selling = said["me"] == "seller"
-        about = str(said["other"]), str(said["name"]), str(said["username"]), bool(said["online"]), int(said["rep"]), goods
+        about = str(said["name"]), str(said["username"]), bool(said["online"]), int(said["rep"]), goods
         state = bool(said["asked"]), str(said["state"]), str(said["server"] or "")
         listing = said.get("asks") and read_offer({**said, **said["asks"], "id": said["offer"], "seller": 0})
         times = (None if said.get(name) is None else time.time() + float(said[name]) for name in ("left", "ends"))
@@ -133,7 +127,7 @@ def read_trade(said: dict) -> Trade | None:
 class _Trip:
     """You are going to the server of a trade, or are there."""
 
-    key: tuple[int, bool]
+    number: int  # of that trade
     server: str = ""
     how: str = "looking"  # for a server, then opening, and after that there or failed
     visit: bool = False  # the other one plays there
@@ -158,11 +152,11 @@ class Trades(QObject):
         self.popup = Popup(game)
         self.popup.clicked.connect(self._on_click)
         self._shown: Trade | None = None  # what the message is about
-        self._listed: list[tuple] = []  # what all messages are about, in the same order as in the list
-        self._chosen: tuple | None = None  # the one that you clicked there
+        self._listed: list[int] = []  # the numbers of what all messages are about, in the same order as in the list
+        self._chosen: int | None = None  # the one that you clicked there
         self._busy = False  # Cloudflare has to answer
         self._later: dict[tuple, float] = {}  # messages that you don't want to see now, and until when
-        self._sure: tuple[tuple, str] | None = None  # it asks whether you really want to say this about that one
+        self._sure: tuple[int, str] | None = None  # it asks whether you really want to say this about that one
         self._denied: set[int] = set()  # you said that it's done, and the other one said that it isn't
         self._joined: set[int] = set()  # where you clicked Join. Only for those HiveHub opens Roblox by itself
         self._trip: _Trip | None = None
@@ -181,13 +175,13 @@ class Trades(QObject):
     # ---------------------------------------------------------- what there is
 
     def on_trades(self, trades: list) -> None:
-        before = {one.key: one for one in self.all}
-        self.all = [self._same_time(one, before.get(one.key)) for one in map(read_trade, trades) if one]
+        before = {one.number: one for one in self.all}
+        self.all = [self._same_time(one, before.get(one.number)) for one in map(read_trade, trades) if one]
         told = {one.number for one in before.values() if one.stage == "told"} | self._denied
         self._denied = {one.number for one in self.all if one.stage == "meeting"} & told
         self._joined &= {one.number for one in self.all if one.stage != "told"}
-        self._looked -= {(one.key, one.server) for one in self.all if one.stage == "told"}
-        if self._trip and not any(one.key == self._trip.key and one.stage in ("meeting", "check") for one in self.all):
+        self._looked -= {(one.number, one.server) for one in self.all if one.stage == "told"}
+        if self._trip and not any(one.number == self._trip.number and one.stage in ("meeting", "check") for one in self.all):
             self._trip = None
         self._listen()
         self._look_where_you_are()
@@ -213,10 +207,10 @@ class Trades(QObject):
     def _look_where_you_are(self) -> None:
         """HiveHub can start again in the middle of a trade."""
         for one in self.all:
-            if not self._trip and one.stage == "meeting" and (one.key, one.server) not in self._looked:
-                self._looked.add((one.key, one.server))
+            if not self._trip and one.stage == "meeting" and (one.number, one.server) not in self._looked:
+                self._looked.add((one.number, one.server))
                 if one.server and servers.here() == one.server:
-                    self._trip = _Trip(one.key, one.server, how="there", stayed=True)
+                    self._trip = _Trip(one.number, one.server, how="there", stayed=True)
 
     def asking(self, offer: Offer) -> Trade | None:
         """When you answered this listing already."""
@@ -239,7 +233,7 @@ class Trades(QObject):
         for one in sorted(self.all, key=self._place):
             if not one.asked and one.goods.number == offer.number and one.state in ("asked", "yes") and self._cost(one, "stop"):
                 self._later.pop(self._name_of(one), None)
-                self._chosen = one.key
+                self._chosen = one.number
                 self.says.emit(one.first, "Unlisting it now is the same as saying no.", False)
                 self._show()
                 return True
@@ -282,41 +276,38 @@ class Trades(QObject):
 
     def _show(self) -> None:
         found = [] if self._paused else self._messages()
-        key = lambda one: one.key if one else ()
-        self._shown, says = next(((one, says) for one, says in found if key(one) == self._chosen), found[0] if found else (None, None))
-        found.sort(key=lambda one: key(one[0]))  # so that they don't change places
-        self._listed = [key(one) for one, _ in found]
+        number = lambda one: one.number if one else 0  # without a trade it asks whether you want to go back
+        self._shown, says = next(((one, says) for one, says in found if number(one) == self._chosen), found[0] if found else (None, None))
+        found.sort(key=lambda one: number(one[0]))  # so that they don't change places
+        self._listed = [number(one) for one, _ in found]
         if self._chosen not in self._listed:
             self._chosen = None
         lines = [self._line(one, says) for one, says in found] if len(found) > 1 else []
-        self.popup.say(says, self._busy, lines, self._listed.index(key(self._shown)) if lines else 0)
+        self.popup.say(says, self._busy, lines, self._listed.index(number(self._shown)) if lines else 0)
 
     def _messages(self) -> list[tuple[Trade | None, Says]]:
         """Everything that there is to say now, the most important first."""
-        found, numbers = [], set()
+        found = []
         for one in sorted(self.all, key=self._place):
-            # When you try it with yourself you're on both sides, and one message about that is enough
-            if one.number not in numbers and self._later.get(self._name_of(one), 0) < time.time():
-                if says := self._about(one):
-                    numbers.add(one.number)
-                    found.append((one, says))
+            if self._later.get(self._name_of(one), 0) < time.time() and (says := self._about(one)):
+                found.append((one, says))
         return found if found and self._place(found[0][0]) < HOME else self._about_home() + found
 
     def _place(self, one: Trade) -> int:
-        if self._trip and self._trip.key == one.key:
+        if self._trip and self._trip.number == one.number:
             return 0
         return 1 if one.stage == "asked" and one.until else PLACES.get(one.stage, 9)  # what has to be done in time comes first
 
     @staticmethod
     def _name_of(one: Trade) -> tuple:
         """For a message that comes later. With something new it's another message."""
-        return one.key, one.stage, one.online, one.ready, bool(one.until)
+        return one.number, one.stage, one.online, one.ready, bool(one.until)
 
     def _line(self, one: Trade | None, says: Says) -> Line:
         """How that message looks in the list."""
         if not one:
             return Line(says.title)
-        busy = self._trip is not None and self._trip.key == one.key
+        busy = self._trip is not None and self._trip.number == one.number
         next_one = "Comes after this trade" if self._with_somebody(one) else "Busy with another trade"
         words = {
             "asked": " + ".join(part.words for part in one.goods.price), "join": "Click Join", "joined": "Has to click Join", "hold": "On hold",
@@ -333,7 +324,7 @@ class Trades(QObject):
 
     def _about(self, one: Trade) -> Says | None:
         """With how much time there is for that."""
-        going = self._trip is not None and self._trip.key == one.key and one.stage == "meeting"
+        going = self._trip is not None and self._trip.number == one.number and one.stage == "meeting"
         says = self._ask_first(one) or (self._about_trip(one) if going else self._about_stage(one))
         whole = {"asked": ANSWER, "check": ANSWER, "join": TOGETHER, "joined": TOGETHER, "hold": TRADE, "meeting": TRADE}.get(one.stage)
         until = one.ends if whole == TRADE else one.until
@@ -341,7 +332,7 @@ class Trades(QObject):
 
     def _ask_first(self, one: Trade) -> Says | None:
         """You said no or stop, and that isn't for free."""
-        if not self._sure or self._sure[0] != one.key:
+        if not self._sure or self._sure[0] != one.number:
             return None
         what = self._sure[1]
         if cost := self._cost(one, what):
@@ -481,14 +472,14 @@ class Trades(QObject):
         self._ask(lambda: letter, "answered")
 
     def say(self, trade: Trade, what: str) -> None:
-        sure, self._sure = self._sure == (trade.key, what), None
+        sure, self._sure = self._sure == (trade.number, what), None
         if what == "go":
             self._go(trade, clicked=True)
         elif what == "join":
             self._join(trade)
         elif what in ("no", "stop") and not sure and self._cost(trade, what):
-            self._sure = trade.key, what
-            self._chosen = trade.key
+            self._sure = trade.number, what
+            self._chosen = trade.number
         elif what == "undo":
             pass  # you're not sure
         elif what == "later":
@@ -580,7 +571,7 @@ class Trades(QObject):
             return
         for one in self.all:
             trip = self._trip
-            if one.stage != "meeting" or not one.joined or one.number not in self._joined or (trip and trip.key != one.key):
+            if one.stage != "meeting" or not one.joined or one.number not in self._joined or (trip and trip.number != one.number):
                 continue
             if not trip:
                 self._go(one)
@@ -593,12 +584,12 @@ class Trades(QObject):
     def _go(self, trade: Trade, clicked: bool = False) -> None:
         """To the server of this trade. When there is none, or when you couldn't get in there, this finds one that is almost empty.
         The other one looks for one too then, and Cloudflare says which one of them was first."""
-        before, person = self._trip if self._trip and self._trip.key == trade.key else None, self._account.person
+        before, person = self._trip if self._trip and self._trip.number == trade.number else None, self._account.person
         lost = before and before.full and before.server == trade.server
         server = "" if lost else trade.server
         again = bool(before and before.how != "looking" and not clicked)
         moves = before.moves if before and not clicked else 0
-        trip = self._trip = _Trip(trade.key, server, "opening" if server else "looking", bool(server) and trade.here and not again, again, moves)
+        trip = self._trip = _Trip(trade.number, server, "opening" if server else "looking", bool(server) and trade.here and not again, again, moves)
 
         def go() -> None:
             home = servers.here()
@@ -625,7 +616,7 @@ class Trades(QObject):
         """It's known where to go. When you aren't there yet, Roblox has to go there now. `home` is where you are."""
         if trip is not self._trip:
             return
-        moved = lambda one: one.number == trip.key[0] and one.server != trip.server
+        moved = lambda one: one.number == trip.number and one.server != trip.server
         self.all = [one._replace(server=trip.server, here=False) if moved(one) else one for one in self.all]
         if home == trip.server and not clicked:
             trip.how, trip.stayed = "there", True
@@ -655,11 +646,11 @@ class Trades(QObject):
             return
         where = at if at else "nothing" if at == "" else "something unknown"
         log.info("Wanted to go to server %s, and came in %s after %.0f seconds", trip.server, where, time.time() - trip.since)
-        trade = next((one for one in self.all if one.key == trip.key), None)
+        trade = next((one for one in self.all if one.number == trip.number), None)
         if at in (None, trip.server):
             trip.how = "there"
             if at:
-                self._mention({"trade": trip.key[0], "say": "here", "server": at})
+                self._mention({"trade": trip.number, "say": "here", "server": at})
         elif not awake:
             trip.how, trip.why = "failed", ("Roblox didn't open that server", "Maybe it updates itself first.")
         else:

@@ -181,7 +181,7 @@ function priceIn(letter, about) {
   return new Set(named).size === named.length ? { signs, wants: items } : null;
 }
 /** Of what somebody asks for, it says what a beequip needs to have. And of what they give, it says the place of a beequip. */
-export const askedIn = (letter) => priceIn(letter, wishOf);
+const askedIn = (letter) => priceIn(letter, wishOf);
 export const givenIn = (letter) => priceIn(letter, (_, place) => (isPlace(place) ? place : undefined));
 
 /** Takes this out of what somebody has, and gives the price with what is on their beequips. Or `why` they can't give it. Every item
@@ -231,7 +231,7 @@ export const different = (market, which, ...values) =>
   market.ask(`INSERT INTO changed (offer) SELECT id FROM offers WHERE ${which} RETURNING offer`, ...values).map(({ offer }) => offer);
 
 /** To how many different people ?1 sold something. */
-const REP = `(SELECT COUNT(DISTINCT buyer) FROM trades WHERE seller = ?1 AND buyer <> ?1 AND state = 'done')`;
+const REP = `(SELECT COUNT(DISTINCT buyer) FROM trades WHERE seller = ?1 AND state = 'done')`;
 export const newRep = (market, person) => market.ask(`UPDATE sellers SET rep = ${REP} WHERE id = ?1`, person);
 
 /** Somebody sells something or answers a listing, so from now on they're in the table sellers. What is there stays right by stillHere(). */
@@ -296,15 +296,15 @@ export const listedOf = (market, people) =>
 
 /** POST /market {item, bee, amount, signs, wants, instead}. `bee` is the place of the beequip, and `instead` the number of the
  * listing that you change. For something that you want to buy it's {item, buying, about, amount, ...}, and then the price is what
- * you give. (Until version 0.19 it says `stars` in place of `about`.) With only {again: 12} something of yours that is out comes
- * back. Gives {id, left, why}, and `left` is how many seconds that still takes, see waits(). */
+ * you give. With only {again: 12} something of yours that is out comes back. Gives {id, left, why}, and `left` is how many seconds that
+ * still takes, see waits(). */
 export function offer(market, { person, me, letter }) {
   if (letter.again !== undefined) {
     if (!isCount(letter.again, Number.MAX_SAFE_INTEGER)) return no(400, 'this is not an offer');
     return isLocked(market, person) ? no(409, 'locked') : listAgain(market, person, letter.again);
   }
   const [buying, beequip] = [letter.buying ? 1 : 0, BONUSES.has(letter.item)];
-  const wish = buying && beequip ? wishOf(letter.item, letter.about ?? { Potential: `${letter.stars ?? 0}/5` }) : null;
+  const wish = buying && beequip ? wishOf(letter.item, letter.about ?? null) : null;
   let price = buying ? givenIn(letter) : askedIn(letter);
   const fine = !letter.instead || isCount(letter.instead, Number.MAX_SAFE_INTEGER);
   const right = fine && price && wish !== undefined && isItem(letter.item) && isCount(letter.amount, buying && beequip ? 1 : 999);

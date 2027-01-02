@@ -8,7 +8,6 @@ from pathlib import Path
 if sys.platform != "win32":
     os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ["LOCALAPPDATA"] = tempfile.mkdtemp(prefix="hivehub-")
-os.environ["HIVEHUB_CLOUD"] = "http://127.0.0.1:1"  # nothing is there. The tests of the account have their own, see test_cloud.py
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 import numpy as np
@@ -16,8 +15,10 @@ import pytest
 import shiboken6
 from PySide6.QtWidgets import QApplication
 
-from hivehub import files, line, theme
+from hivehub import cloud, files, line, theme
 from hivehub import window as window_file
+
+cloud.ADDRESS = "http://127.0.0.1:1"  # nothing is there. The tests of the account have their own, see test_cloud.py
 
 
 @pytest.fixture(scope="session")

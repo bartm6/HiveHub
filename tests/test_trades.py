@@ -100,7 +100,6 @@ class World:
             window._on_row(row)
         window._on_finished("done", "", "")
         window.mine.saved = 1
-        window.shop._renew()
         window.notice.lines = ()
 
     def says(self, *trades, **you):
@@ -536,7 +535,7 @@ def test_the_time_goes_by_itself(world):
 
 def test_one_trade_at_a_time(world):
     join(world, server=ONE, here=True)
-    world.says(meeting(ONE, here=True), trade("yes", number=9, name="Kiwi"), trade("yes", number=10, name="Sam", online=False))
+    world.says(trade("yes", number=9, name="Kiwi"), trade("yes", number=10, name="Sam", online=False), meeting(ONE, here=True))
     assert world.title == "Trade with Bob"
     assert world.lines == ([("Bob", "Your trade now"), ("Kiwi", "Comes after this trade"), ("Sam", "Isn't online now")], 0)
     world.click("show:1")
@@ -546,6 +545,40 @@ def test_one_trade_at_a_time(world):
     world.says(meeting(ONE, said="me"), trade("yes", number=8, name="Eve", left=50))  # you said that this one is done
     world.click("join")
     assert world.letters[-1]["trade"] == 8
+
+
+def test_the_next_one_waits_until_you_said_that_it_is_done(world):
+    """When Bob says that, it's enough for Cloudflare to go on with Eve. But you answer Bob first, and after that it goes to her."""
+    eve = dict(me="buyer", number=5, name="Eve")
+    asks = meeting(ONE, here=True, said="other", left=290)
+    join(world, server=ONE, here=True)
+    world.says(trade("yes", left=100, ready=True, **eve), asks)
+    assert world.title == "Is the trade done?" and world.lines[1] == 1
+    world.click("show:0")
+    world.click("join")
+    assert world.letters[-1] == {"trade": 5, "say": "join", "server": ONE}
+    world.click("show:1")
+    world.says(meeting(TWO, **eve), asks)
+    world.settle()
+    assert world.opened == [link(ONE)] and world.title == "Is the trade done?"
+    world.click("done")
+    world.says(meeting(TWO, **eve))
+    world.settle()
+    assert world.opened == [link(ONE), link(TWO)] and world.title == "Eve is on the way"
+
+
+def test_going_on_while_somebody_has_to_say_that_it_is_done(world):
+    """You said it already, so you can go to the next one. What happens with that one is not about the one before it."""
+    eve, told = dict(me="buyer", number=8, name="Eve"), meeting(ONE, here=True, said="me")
+    join(world, server=ONE, here=True)
+    world.says(told, trade("yes", left=100, ready=True, **eve))
+    world.click("join")
+    world.letters.clear()
+    world.quiet, world.arrives = [HOME[::-1]], lambda server: "" if server == TWO else server  # there is no room with her
+    world.says(told, meeting(TWO, **eve))
+    world.settle()
+    assert world.letters == [{"trade": 8, "say": "meet", "server": HOME[::-1], "was": TWO}, {"trade": 8, "say": "here", "server": HOME[::-1]}]
+    assert {one.name: one.server for one in world.trades.all} == {"Bob": ONE, "Eve": HOME[::-1]}
 
 
 def test_first_the_trade_and_then_the_macro(world):
@@ -659,6 +692,15 @@ def test_hivehub_starts_again_in_the_middle_of_it(world):
     world.here = ONE
     world.says(meeting(ONE, here=True))
     assert world.title == "Trade with Bob" and world.opened == []
+
+
+def test_it_looks_only_once_where_you_are(world, monkeypatch):
+    """Because that is in the log of Roblox, and that can be big."""
+    looked = []
+    monkeypatch.setattr(servers, "here", lambda: looked.append(HOME) or HOME)
+    for server, times in ((ONE, 1), (ONE, 1), (TWO, 2), (TWO, 2)):
+        world.says(meeting(server))
+        assert len(looked) == times and world.opened == [] and world.title == "Bob is waiting for you"
 
 
 # ---------------------------------------------------------- the list
@@ -824,6 +866,35 @@ def test_only_what_you_can_pay(world):
     assert [("sell" in parts_of(grid, i)) for i in (0, 1)] == [True, False]
 
 
+def test_what_you_have_is_different_now(world):
+    """Inspect hive found something else. Then the buttons are right at once, also when nothing changed in the Market."""
+    window, poor = world.window, {"Book": {"Leo Star Sign": 2}, "Stack": {}}
+    put(window, 2, [offer(1, "Moai", 5), offer(2, "Moai", 1, buying=True)], set())
+    world.have(poor)
+    grid = open_page(world, 0, "Moai")
+    assert set(parts_of(grid)) == {"offer", "profile"}
+    world.have(SIGNS)
+    assert set(parts_of(grid)) == {"buy", "offer", "profile"}
+    window.tabs.go(0)  # and also when you look at something else
+    world.have(poor)
+    window.tabs.go(3)
+    assert set(parts_of(grid)) == {"offer", "profile"}
+    grid = open_page(world, 0, "Moai", buying=True)
+    assert set(parts_of(grid)) == {"profile"}
+    world.have(SIGNS)
+    assert set(parts_of(grid)) == {"sell", "profile"}
+
+
+def test_selling_a_sticker_for_a_beequip(world):
+    """You get that one, so you don't have to choose one of your own or have one at all."""
+    put(world.window, 2, [offer(3, "Moai", 0, [("Kazoo", 1, ANTLERS)], amount=2, buying=True)], {"99"})
+    for bees in ([wear(1, "Lei", 1)], [wear(1, "Kazoo", 4), wear(2, "Kazoo", 5, bee="Shy")]):
+        world.have(SIGNS, *bees)
+        press(world, open_page(world, 0, "Moai", buying=True), "sell")
+        assert [world.letters.pop()] == [{"offer": 3, "amount": 2, "signs": 0, "wants": [["Kazoo", 1, ANTLERS]]}] and world.letters == []
+        assert world.window.notice.lines[0] == "Bob gets a message now"
+
+
 def test_which_beequip_you_give(world):
     """When they ask for a beequip and you have more than one that is good enough."""
     window = world.window
@@ -846,6 +917,11 @@ def test_which_beequip_you_give(world):
     world.have(SIGNS, wear(1, "Kazoo", 1), wear(2, "Kazoo", 4, bee="Shy"))
     press(world, grid, "buy")  # now there is nothing to choose
     assert world.letters[-1]["bees"] == [[1, 2], [1, 1]] and window.notice.lines[0] == "Bob gets a message now"
+    world.have(SIGNS, wear(1, "Kazoo", 1), wear(2, "Kazoo", 4, bee="Shy"), wear(3, "Kazoo", 5, bee="Rage"))
+    press(world, grid, "buy")
+    world.have(SIGNS, wear(1, "Lei", 1))  # by the time that you choose one, you don't have any of them anymore
+    press(world, choosing.grid, "this")
+    assert not choosing.isVisible() and len(world.letters) == 2 and window.notice.lines[0] == "You don't have that anymore"
 
 
 def test_your_own_price(world):
@@ -1138,7 +1214,7 @@ def test_what_is_out(world, monkeypatch):
     assert window.notice.lines == () and list(rows) == ["Saturn", "Red X", "Moai"]  # they stay where they are
     assert rows["Moai"].out == ("Back in 12 minutes", "You didn't answer in time (1 of 3)") and rows["Saturn"].out == ("Unlisted", "Nobody wanted it for a month") and not rows["Red X"].out
     parts = lambda name: set(parts_of(grid, list(rows).index(name)))
-    assert parts("Moai") == {"change", "out"} and parts("Saturn") == {"again", "change", "out"} and parts("Red X") == {"change", "out", "try", "offer"}
+    assert parts("Moai") == {"change", "out"} and parts("Saturn") == {"again", "change", "out"} and parts("Red X") == {"change", "out"}
     window.grab()
     assert window.shop.stall.for_sale("Moai") == 3 and not open_page(world, 0, "Moai").items  # nobody can buy it now
     open_page(world, 2)
@@ -1340,34 +1416,15 @@ def test_somebody_sells_you_what_you_want(world):
         assert words in world.trades.popup.says.words
 
 
-def test_trying_it_with_yourself(world):
-    """You see both sides then, one after the other."""
-    window = world.window
-    put(window, 2, [HIS, HERS, offer(3, "Moai", 4, seller=4815, name="Zoë", buying=True)], {"99"})
-    grid = open_page(world, 2)
-    assert set(parts_of(open_page(world, 2, buying=True))) == {"change", "out", "try"} and set(parts_of(open_page(world, 2))) == {"change", "out", "try", "offer"}
-    world.have({"Book": {"Red X": 1}, "Stack": {}})
-    press(world, grid, "try")  # for this you don't have to have the price
-    assert window.notice.lines[0] == "Zoë gets a message now"  # you are there
-    press(world, open_page(world, 2, buying=True), "try")
-    assert window.notice.lines[0] == "You don't have that"
-    press(world, open_page(world, 2), "offer")
-    form = window.shop._selling[window.shop.pages[2]]
-    assert form.isVisible() and form.sale.offer.number == 2
-    form.leave()
-    both = lambda state, server=None, **more: [trade(state, me, server, name="Zoë", goods=HERS, **more) for me in ("seller", "buyer")]
-    world.says(*both("asked"))
-    assert world.title == "Zoë wants to buy this" and set(parts_of(grid)) == {"change", "out", "stop"} and world.lines == ([], 0)
-    world.click("yes")
-    world.says(*both("yes", left=100))
-    assert world.title == "Trade with Zoë now?" and world.lines == ([], 0)
-    world.click("join")
-    world.says(*both("meeting", HOME, joined=True, ready=True, here=True))  # you are there already
-    world.settle()
-    assert world.title == "Trade with Zoë" and world.opened == [] and world.lines == ([], 0)
-    world.click("done")
-    world.says(*both("done"))
-    assert world.title == "The trade is done!" and world.buttons == ["seen"]
+def test_your_own_listings_are_for_somebody_else(world):
+    """You can only change them, or take them out. In the Market itself it's the same, between those of everybody."""
+    wanted = offer(3, "Moai", 4, seller=4815, name="Zoë", buying=True)
+    put(world.window, 2, [HIS, HERS, wanted], {"99"})
+    world.have({"Book": {"Moai": 9, "Leo Star Sign": 50}, "Stack": {}})
+    for inside, name in ((2, ""), (0, "Moai")):
+        for buying in (False, True):
+            grid = open_page(world, inside, name, buying)
+            assert [set(parts_of(grid, i)) - {"profile"} for i in range(len(grid.items))] == [{"change", "out"}], (inside, buying)
 
 
 def test_after_a_trade_the_graph_is_new(world, monkeypatch):

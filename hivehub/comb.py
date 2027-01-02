@@ -249,13 +249,6 @@ def is_still_there(before: np.ndarray, now: np.ndarray, place) -> bool:
     return bool(np.abs(bees[0] - bees[1]).sum() < 0.1 * max(3.0, bees[0].sum()))
 
 
-def middle_of(column: int, row: int, wide: int, high: int, place=USUAL) -> tuple[float, float]:
-    """Where the middle of a cell is, in pixels of the game window."""
-    size, right, down = place[:3]
-    x, y = CELL_X[column], CELL_Y[column] + ROW * row - 1080
-    return wide / 2 + (x * size + right) * high / 2160, high / 2 + (y * size + down) * high / 2160
-
-
 # ---------------------------------------------------------- what is in it
 
 

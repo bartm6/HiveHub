@@ -86,7 +86,7 @@ export class Switchboard {
   constructor(state, env) {
     this.state = state;
     this.env = env;
-    this.market = new Market(state.storage, env);
+    this.market = new Market(state.storage);
     state.setWebSocketAutoResponse(new WebSocketRequestResponsePair('ping', 'pong'));
   }
 

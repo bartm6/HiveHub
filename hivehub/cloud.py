@@ -8,7 +8,6 @@ from __future__ import annotations
 import gzip
 import json
 import logging
-import os
 import threading
 import urllib.error
 import urllib.parse
@@ -34,7 +33,7 @@ def _address() -> str:
         return ""
 
 
-ADDRESS = os.environ.get("HIVEHUB_CLOUD") or _address()
+ADDRESS = _address()
 
 
 class NoAnswer(Exception):

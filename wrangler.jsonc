@@ -31,8 +31,6 @@
   // Both of those are in the Netherlands, because they were made from there. So the code runs close to them, also for somebody far away. Then
   // only one trip is long: the one from that player to here.
   "placement": { "region": "gcp:europe-west4" },
-  // With this you can buy something from yourself, to try how that works. Take it out before everybody can use HiveHub.
-  "vars": { "TESTING": "yes" },
   // How often somebody can do something in a minute. That is far more than the app does, but it stops floods. A namespace_id
   // can be any number that your other Workers don't use.
   "ratelimits": [

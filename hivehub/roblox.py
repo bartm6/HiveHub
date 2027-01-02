@@ -12,7 +12,6 @@ import hashlib
 import http.server
 import json
 import logging
-import os
 import secrets
 import socketserver
 import sys
@@ -29,8 +28,8 @@ log = logging.getLogger(__name__)
 CLIENT = "4006148853030684007"  # the number of HiveHub at Roblox. That isn't a secret
 PORT = 43117
 BACK = f"http://localhost:{PORT}/login"  # exactly like in the settings of HiveHub at Roblox
-ROBLOX = os.environ.get("HIVEHUB_ROBLOX", "https://apis.roblox.com/oauth/v1")
-PICTURES = os.environ.get("HIVEHUB_PICTURES", "https://thumbnails.roblox.com/v1/users")
+ROBLOX = "https://apis.roblox.com/oauth/v1"
+PICTURES = "https://thumbnails.roblox.com/v1/users"
 HEAD, WHOLE = ("avatar-headshot", 150), ("avatar", 420)  # how Roblox calls these pictures of your character, and how big they are
 
 _PAGE = """<!doctype html><html lang="en"><meta charset="utf-8"><title>HiveHub</title><style>

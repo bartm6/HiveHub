@@ -145,12 +145,20 @@ CREATE TABLE worth (
   trades INTEGER NOT NULL
 ) STRICT, WITHOUT ROWID;
 `,
+  `
+-- Until version 0.46 all of this was a test. People could trade with themselves, and being locked only took 15 minutes. So those trades go away,
+-- and what went wrong until now doesn't count. What everything is worth came from those trades too, so that starts again.
+DELETE FROM trades WHERE seller = buyer;
+DELETE FROM faults;
+DELETE FROM worth;
+UPDATE trades SET worth = NULL;
+`,
 ];
 
 /** The Market, as the rest of the code works with it. */
 export class Market {
-  constructor(storage, env) {
-    Object.assign(this, { storage, env, news: null });
+  constructor(storage) {
+    Object.assign(this, { storage, news: null });
     storage.transactionSync(() => {
       this.ask('CREATE TABLE IF NOT EXISTS steps (step INTEGER PRIMARY KEY) STRICT');
       const { done } = this.one('SELECT COUNT(*) AS done FROM steps');

@@ -178,20 +178,6 @@ class Tools:
             self._game.mouse_up()
             self.wait(0.02 if quick else 0.12)
 
-    def drag(self, x: float, y: float, to_x: float, to_y: float, seconds: float = 0.3) -> None:
-        """Hold the left mouse button at one place and let go at another."""
-        self.mouse(x, y)
-        self.wait(0.1)
-        self._game.mouse_down()
-        start = self.clock()
-        while self.clock() - start < seconds:
-            part = (self.clock() - start) / max(0.01, seconds)
-            self.mouse(x + (to_x - x) * part, y + (to_y - y) * part)
-            self.wait(0.015)
-        self.mouse(to_x, to_y)
-        self.wait(0.1)
-        self._game.mouse_up()
-
     def scroll(self, notches: int) -> None:
         """Turn the mouse wheel: up when notches is above zero, down when it is below."""
         for _ in range(abs(notches)):

@@ -43,7 +43,7 @@ const ABOUT_YOU = ['items', 'vouchers', 'badges', 'stats']; // what you wear and
 const extra = (what) => what.catch((problem) => console.error(problem));
 
 async function login(request, env) {
-  const person = await whoIs((await sent(request))?.token, env);
+  const person = await whoIs((await sent(request))?.token);
   if (person.wrong) {
     console.warn(`Somebody couldn't log in: ${person.wrong}`);
     return no(403, person.wrong);

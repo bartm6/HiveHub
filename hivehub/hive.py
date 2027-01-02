@@ -79,8 +79,6 @@ class Contents(NamedTuple):
                 if Hive.takes(bee) and bee.get("Locked"):
                     locked.add((bee["Column"] - 1, bee["Row"] - 1))
                 elif Hive.takes(bee):
-                    for name in ("WaxPictures", "Type", "Energy", "Gathers", "Converts", "Speed", "Attack"):
-                        bee.pop(name, None)  # older versions kept those
                     cells[bee["Column"] - 1, bee["Row"] - 1] = as_possible(without_gaps(only_real(bee), {}))
         except (ValueError, TypeError, KeyError, AttributeError):
             log.exception("A saved hive couldn't be read")

@@ -16,7 +16,7 @@ export function isNewer(one, other) {
 export async function published(request, env) {
   const version = String((await sent(request))?.version);
   if (!/^\d+\.\d+$/.test(version)) return no(400, 'this is not a version');
-  const page = await fetch(`${env.RELEASES ?? RELEASES}/download/v${version}/version.json`, { headers: { 'User-Agent': 'HiveHub' } });
+  const page = await fetch(`${RELEASES}/download/v${version}/version.json`, { headers: { 'User-Agent': 'HiveHub' } });
   if (!page.ok) return no(409, `GitHub said ${page.status}`);
   await switchboard(env, '/newest', { method: 'POST', body: JSON.stringify(await page.json()) });
   return answer({ version });

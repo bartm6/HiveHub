@@ -37,7 +37,7 @@ export function start() {
 const FINISHED_FILE = path.join(NOTES_DIR, 'finished');
 
 /** When the run's work ended (the log itself is written a little later). */
-export function finish() {
+function finish() {
   fs.mkdirSync(NOTES_DIR, { recursive: true });
   fs.writeFileSync(FINISHED_FILE, new Date().toISOString());
 }

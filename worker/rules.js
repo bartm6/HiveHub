@@ -68,14 +68,14 @@ function count(market, person, other, thing, { state, fault }, out) {
   return { person, thing, warning, locked: warning && lock(market, person, time) };
 }
 
-/** Closes the Market for somebody with too many warnings. While you're testing that isn't for a month. */
+/** Closes the Market for somebody with too many warnings. */
 function lock(market, person, time) {
   const locked = market.one(
     `UPDATE sellers SET locked = ?3 WHERE id = ?1 AND ${warningsOf('?1')} >= ${WARNINGS}
        AND (SELECT COUNT(DISTINCT CASE WHEN sure THEN -id ELSE other END) FROM faults WHERE person = ?1 AND warning IS NOT NULL) >= ${PEOPLE} RETURNING id`,
     person,
     time,
-    time + (market.env.TESTING ? OUT : MONTH),
+    time + MONTH,
   );
   if (!locked) return false;
   unlist(market, 'seller = ?1', person, 'lock');
@@ -90,7 +90,7 @@ export function blame(market, one, out) {
   const by = (person) => [person, NOBODY_KNOWS, BOTH].includes(one.fault);
   const found = [];
   if (by(owner)) found.push(count(market, owner, asker, thingOf(one.by_seller, one.item, one.about), one, out));
-  if (by(asker) && asker !== owner) found.push(count(market, asker, owner, null, one));
+  if (by(asker)) found.push(count(market, asker, owner, null, one));
   return found;
 }
 
@@ -120,7 +120,7 @@ export function whyNot(market, person, other) {
   );
   if (locked > time) return 'locked';
   if (waits > time) return 'wait';
-  return often >= TWICE && !market.env.TESTING ? 'twice' : undefined;
+  return often >= TWICE ? 'twice' : undefined;
 }
 
 /** How these people stand in the Market: whether they have something there (listed) and whether they are away. And under `you` what to say

@@ -28,7 +28,6 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 LOOKING = "Looking what is in the Market\u2026"
 CLOSED = "The Market can't be reached now."
-TESTING = True  # you can trade with yourself, to try how that works. TESTING in wrangler.jsonc has to be the same
 THERE, AWAY = "#3BD767", "#A9B4BB"  # the monitor of somebody who has HiveHub open, and of who hasn't
 
 

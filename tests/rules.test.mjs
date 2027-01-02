@@ -244,31 +244,6 @@ test('one or two people can not close the Market for somebody', async () => {
   assert.ok(you(hers).locked > 0); // but when it's with everybody, it's her
 });
 
-test('while testing it is not closed for a month', async () => {
-  const all = await everybody({ TESTING: 'yes' });
-  const { env, zoe, bob, sell, hers } = all;
-  for (let i = 0; i < 2; i++) {
-    const id = await all.buys(bob, all.moai);
-    await all.does(zoe, id, 'yes');
-    await all.does(bob, id, 'stop');
-    await later(env, 16 * MINUTE);
-  }
-  assert.equal((await all.buy(bob, all.moai))[0], 200); // and two people can try it as often as they want
-  await ask(env, 'PUT /mine', { key: zoe, body: { ...MINE, book: LOTS } });
-  const offers = [];
-  for (const item of Object.keys(LOTS).slice(1)) offers.push(await sell({ item }));
-  await warnings(all, zoe, offers.slice(1)); // and you can do that alone
-  assert.equal(you(hers).warnings, 4);
-  const locked = [];
-  for (let i = 0; i < 3; i++) {
-    await all.does(zoe, await all.buys(zoe, offers[0]), 'no');
-    locked.push(you(hers).locked);
-    await later(env, 16 * MINUTE);
-  }
-  assert.deepEqual([locked, you(hers).warnings], [[0, 0, 15 * MINUTE], 0]);
-  assert.equal((await ask(env, 'POST /market', { key: zoe, body: { again: offers[0] } }))[0], 200);
-});
-
 test('who does not come', async () => {
   const { env, zoe, bob, eve, moai, scarf, buys, buy, does, hers, his, eves } = await everybody();
   const first = await buys(bob, moai);

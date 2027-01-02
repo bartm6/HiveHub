@@ -343,7 +343,7 @@ test('what a beequip needs to have', async () => {
     assert.equal(said.why, good ? undefined : 'too few stars', JSON.stringify([item, wish, on]));
   }
 
-  // The buyer chooses which ones they give. An app before version 0.20 doesn't say that.
+  // The buyer chooses which ones they give. When they don't say that, it's the first one that is good enough.
   const bee = (Row, Potential) => ({ ...KAZOO, Row, Potential });
   const two = { hive: [bee(1, '1/5'), bee(2, '4/5'), bee(3, '5/5')], book: {} };
   const asked = { signs: 0, wants: [['Kazoo', 1, { Potential: '4/5' }], ['Kazoo', 1]] };
@@ -358,17 +358,6 @@ test('60 offers is enough for one person', async () => {
   for (let i = 0; i < 60; i++) assert.equal((await sell(env, key, { item: 'Moai' }))[0], 200);
   assert.deepEqual(await sell(env, key, { item: 'Moai' }), [409, { error: 'too many' }]);
   assert.deepEqual(await sell(env, key, { item: 'Moai', buying: true }), [409, { error: 'too many' }]);
-});
-
-test('from an app of version 0.19', async () => {
-  const env = place();
-  const key = await somebody(env, {}, mine({ book: { 'Leo Star Sign': 5 } }));
-  const want = (what) => sell(env, key, { buying: true, stars: 0, ...what });
-  for (const [item, stars, wants, status] of [['Lei', 4, [], 200], ['Beret', 0, [['Kazoo', 1]], 200], ['Kazoo', 0, [['Kazoo', 2]], 409], ['Kazoo', 6, [], 400]]) {
-    assert.equal((await want({ item, stars, ...price(1, ...wants) }))[0], status, item);
-  }
-  const { wanted } = (await ask(env, 'GET /market'))[1];
-  assert.deepEqual(wanted.map((one) => [one.about, one.wants]), [[null, [['Kazoo', 1, ON_KAZOO]]], [{ Potential: '4/5' }, []]]);
 });
 
 test('nobody can put their own words in the Market', async () => {
@@ -424,7 +413,7 @@ test('its tables are only made once', async () => {
   const before = env.market.asked.length;
   new Switchboard(env.board.state, env); // it slept for a while, or there is new code
   assert.equal(env.market.asked.length - before, 2);
-  assert.deepEqual([env.market.rows('offers').length, env.market.rows('steps')], [1, [{ step: 1 }]]);
+  assert.deepEqual([env.market.rows('offers').length, env.market.rows('steps')], [1, [{ step: 1 }, { step: 2 }]]);
 
   // When there is a problem halfway, none of them is there. So the next time it starts all over.
   const state = new Lines();

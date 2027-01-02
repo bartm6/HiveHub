@@ -50,9 +50,6 @@ also looks at the releases page itself: when it starts, and once an hour. Withou
 when you come back to its window. That only works while this repository is public.
 The version and its date are in app-version.json. Only `npm run deploy` changes that file.
 
-Before version 0.10 the program was called BBScalc. Those versions can't update themselves anymore, because they look for a
-program with that name.
-
 
 ## Logging in
 
@@ -100,7 +97,7 @@ you have HiveHub open.
 - **Buy** only works when you have what they ask. What you don't have is red. With **Make an offer** you offer something else.
 - One person can have 60 listings, and they go away after two weeks without using HiveHub. What nobody wanted for a month is out until
   you click **List again**.
-- Your rep is to how many different people you sold something. A trade with yourself doesn't count.
+- Your rep is to how many different people you sold something.
 
 The names of the items come from beequips.json and stickers.json, on Cloudflare too. So nobody can put a text of their own in
 the Market, and something new in those lists can be sold after `npm run deploy`.
@@ -158,10 +155,6 @@ It's made so that you can't get around it, or use it against somebody else:
 
 Somebody who shouldn't be locked can go on after this, in the [Data Studio of the Market](#cloudflare) in the dashboard of Cloudflare:
 `UPDATE sellers SET locked = 0 WHERE username = 'their_username'`.
-
-For testing you can trade with yourself. That is `TESTING` in wrangler.jsonc and in hivehub/market.py. Then being locked only takes 15
-minutes, and two people can try it as often as they want. Take both out before everybody can use HiveHub. Then the trades with yourself
-aren't in the graphs anymore either. They did count for what things are worth, so the table `worth` has to be empty then too.
 
 
 ## Cloudflare
@@ -264,7 +257,13 @@ when something went wrong. Mistakes are at Workers & Pages > hivehub > Logs.
 | hivehub/combos.json | All hive combos: name, bees and where those are, mutation, what they do and the reward |
 | hivehub/beequips.json | All beequips: level, color, limit, who can wear it, and everything that it can roll |
 | hivehub/stickers.json | All stickers in the order of the Index: what they give and where they're from |
+| hivehub/pictures/bees/ | The bees on the hive and in the list to choose from |
+| hivehub/pictures/models/ | The big picture on the card of a bee, and the one of when it's gifted |
+| hivehub/pictures/faces/ | The small faces, such as who can wear a beequip. The macro also recognises bees with these |
+| hivehub/pictures/beequips/ | The beequips |
+| hivehub/pictures/digits.png | The digits of your honey, to check whether it was read right |
 | hivehub/pictures/stickers/ | The pictures of the stickers. The macro also recognises them with these |
+| hivehub/pictures/kinds/ | The icons on the card of a sticker: what kind it is |
 | hivehub/pictures/combos/ | The icons of the hive combos |
 | hivehub/pictures/rewards/ | The icons of the rewards, and the one for any Star Sign |
 | hivehub/gear.json | The names of everything that you can wear and of the Character Stats, and all badges: what they give and what you need for them |
@@ -349,6 +348,7 @@ One beequip in beequips.json looks like this. `limit` is how many you can wear, 
 | For a bonus | What it is |
 | --- | --- |
 | `text` | What the game calls it, with `{}` at the place of the number |
+| `one_of` | Which abilities it can be, when there is more than one |
 | `roll` | The lowest and highest that it can roll. Left out when it only comes from wax |
 | `chance` | The chance that it has it, in percents. For a few the game takes a random one between two numbers |
 | `wax` | What one wax point adds to it, the lowest and highest |

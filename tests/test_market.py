@@ -554,7 +554,7 @@ def test_the_graph_of_an_item(cloudflare, turn_on):
     colour = lambda x, y: seen.pixelColor(*(round(at * seen.devicePixelRatio()) for at in (corner.x() + x, corner.y() + y))).name().upper()
     assert colour(graph.width() - 9, 9) == theme.CARD != theme.INSIDE == colour(graph.width() / 2, -4)
     page.listings.kinds.go(1)
-    window.shop._renew()
+    window.shop.renew()
     settle()
     assert cloudflare.graphs == ["Moai"] and graph.isVisible()  # it doesn't ask that all the time
     pick(page.grid, "Red X")
@@ -567,7 +567,7 @@ def test_the_graph_of_an_item(cloudflare, turn_on):
     assert colour(plot.center().x() - 60, plot.center().y() - 15) == theme.RED and colour(plot.left() + 3, plot.center().y() + 5) == theme.CARD
     cloudflare.unknown = ["Kazoo", "Lei"]  # somebody paid with those, and nobody ever sold them
     window.shop._sold.clear()
-    window.shop._renew()
+    window.shop.renew()
     settle()
     assert {"Paid with Kazoo, Lei", "What that is worth isn't known yet"} < set(words_of(graph.grab))
     graph.put([], "")  # as long as it's looking, there are only the lines
@@ -583,7 +583,7 @@ def test_the_graph_of_an_item(cloudflare, turn_on):
     window.grab()
     cloudflare.sold["Kazoo"].append([1, 1, 5, 9, 9, []])
     window.shop._sold.clear()  # as after a trade of your own
-    window.shop._renew()
+    window.shop.renew()
     settle()
     assert len(graph.dots) == 2 and cloudflare.graphs == ["Moai", "Red X", "Red X", "Kazoo", "Kazoo"]
 
@@ -608,7 +608,7 @@ def test_the_graph_can_not_be_reached(cloudflare, turn_on, monkeypatch):
     assert [one.title for one in graph.dots] == ["4 Star Signs", "6 Star Signs"]
     cloudflare.odd = 500, b""
     now += shop.Shop.PRICES + 1
-    window.shop._renew()
+    window.shop.renew()
     settle()
     assert len(graph.dots) == 2  # what was there stays
 
@@ -1065,7 +1065,7 @@ def test_a_price_stays_for_a_while(cloudflare, turn_on, monkeypatch):
     def buttons(number, grid=page.grid):
         drawn.clear()
         written_in(grid, number)
-        return [one for one in drawn if one == "lock" or "Test" not in one[0]]
+        return list(drawn)
 
     assert buttons(1)[0] == ("Change", False) and set(buttons(1)[1:]) == {"lock", ("Unlist", True)} and buttons(2) == [("Change", True), ("Unlist", True)]
     press(page.grid, 1, "locked")

@@ -18,7 +18,7 @@ PICTURES = Path(__file__).parent / "pictures"
 
 @lru_cache(maxsize=None)
 def picture(kind: str, name: str) -> QPixmap | None:
-    """One of the pictures that come with the program. kind is the folder: bees, models, faces or beequips."""
+    """One of the pictures that come with the program. kind is the folder, such as bees or stickers."""
     found = QPixmap(str(PICTURES / kind / f"{name}.png"))
     return None if found.isNull() else found
 

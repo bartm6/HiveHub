@@ -19,6 +19,13 @@ BOARDS = {"blue": (209, 205, 155), "yellow": (45, 200, 240), "dark": (62, 58, 60
 FACES = [(110, 225, 255), (235, 225, 230), (255, 180, 205), (235, 240, 120), (60, 130, 190)]
 
 
+def middle_of(column, row, wide, high, place):
+    """Where the middle of a cell is, in a window that is this big."""
+    size, right, down = place[:3]
+    x, y = comb.CELL_X[column], comb.CELL_Y[column] + comb.ROW * row - 1080
+    return wide / 2 + (x * size + right) * high / 2160, high / 2 + (y * size + down) * high / 2160
+
+
 def draw_hive(wide, high, place, slots, empty=(), board="blue", light=1.0):
     """A hive like the game shows it: golden edges around the bees, and dark slots without a bee, in front of a board."""
     pixels = np.full((high, wide, 3), BOARDS[board], np.uint8)
@@ -26,7 +33,7 @@ def draw_hive(wide, high, place, slots, empty=(), board="blue", light=1.0):
     hexagon = np.array([(-74.5, -93), (74.5, -93), (148, 0), (74.5, 93), (-74.5, 93), (-148, 0)])
     for column in range(5):
         for row in range(10 - slots[column], 10):
-            middle = np.array(comb.middle_of(column, row, wide, high, place))
+            middle = np.array(middle_of(column, row, wide, high, place))
             shapes = [(1, (0, 160, 238)), (0.86, (0, 128, 195)), (0.7, FACES[(column * 3 + row) % 5])]
             if (column, row) in empty:
                 shapes = [(0.82, np.array(BOARDS[board]) * 0.62)]
@@ -67,8 +74,8 @@ def test_the_hive_is_found(wide, high, zoom, right, down, board, light, slots, e
     bees = [(c, r) for c in range(5) for r in range(10 - slots[c], 10) if (c, r) not in empty]
     assert found[3] > 0.6 * len(bees) and comb.rows_of(found) == max(slots)
     for column, row in bees:
-        there = comb.middle_of(column, row, wide, high, place)
-        assert np.hypot(*np.subtract(there, comb.middle_of(column, row, wide, high, found))) < 20 * place[0] * high / 2160 + 0.5
+        there = middle_of(column, row, wide, high, place)
+        assert np.hypot(*np.subtract(there, middle_of(column, row, wide, high, found))) < 20 * place[0] * high / 2160 + 0.5
     assert comb.slots(pixels, found) == slots
 
 
@@ -105,6 +112,6 @@ def test_the_edges_of_a_gifted_bee_light_up():
     place = (0.985, 0, -12)
     pixels = draw_hive(3840, 2160, place, [10] * 5)
     pixels[(pixels == (110, 225, 255)).all(axis=2)] = (255, 180, 205)  # what is in the cells
-    x, y = comb.middle_of(3, 4, 3840, 2160, place)
+    x, y = middle_of(3, 4, 3840, 2160, place)
     cv2.polylines(pixels, [np.rint([(x - 45, y + 70), (x + 45, y + 70), (x + 80, y)]).astype(np.int32)], False, (70, 255, 255), 9)
     assert [(c, r) for c in range(5) for r in range(10) if comb.lit(pixels, c, r, place)] == [(3, 4)]

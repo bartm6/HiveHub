@@ -4,8 +4,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import worker, { Switchboard } from '../worker/index.js';
 
-const ROBLOX = 'https://roblox.test/oauth/';
-const RELEASES = 'https://github.test/releases';
+export const ROBLOX = 'https://apis.roblox.com/oauth/';
 export const DAY = 24 * 3600;
 export const now = () => Math.floor(Date.now() / 1000);
 let clock = Date.now(); // this one stands still, until a test says how much later it is. So it doesn't matter how fast a computer is
@@ -96,7 +95,7 @@ const real = await pair();
 export const roblox = { keys: [{ ...(await crypto.subtle.exportKey('jwk', real.publicKey)), kid: 'the-key', alg: 'ES256', use: 'sig' }], works: true, asked: [] };
 export const releases = {}; // what GitHub has: for every version its version.json
 globalThis.fetch = async (address) => {
-  const release = /^https:\/\/github\.test\/releases\/download\/v([\d.]+)\/version\.json$/.exec(address);
+  const release = /^https:\/\/github\.com\/bartm6\/HiveHub\/releases\/download\/v([\d.]+)\/version\.json$/.exec(address);
   if (release) return releases[release[1]] ? Response.json(releases[release[1]]) : new Response('Not Found', { status: 404 });
   roblox.asked.push(String(address));
   if (roblox.works === null) throw new TypeError('no internet');
@@ -190,7 +189,7 @@ export class Lines {
 
 /** Everything that the Worker has there. For the tests there is also `board`, the switchboard itself, and `market`: its database. */
 export function place(more = {}) {
-  const env = { ROBLOX, RELEASES, USERDATA: new Database('userdata'), ...more };
+  const env = { USERDATA: new Database('userdata'), ...more };
   const lines = new Lines();
   const board = new Switchboard(lines, env);
   const fetch = async (request) => {

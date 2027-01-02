@@ -20,7 +20,7 @@ from .cards import BEHIND, blend, draw_button, draw_mark, fill_box, written
 from .draw import picture, put_picture, write
 from .facts import BEEQUIPS, Beequip, Sticker, stickers
 from .grid import Grid, Group
-from .market import TESTING, About, Listed, Offer, Stall, draw_potential, draw_thing, draw_who, lasting, moment, name_wide, potential_wide
+from .market import About, Listed, Offer, Stall, draw_potential, draw_thing, draw_who, lasting, moment, name_wide, potential_wide
 from .mine import Yours
 from .prices import PriceGraph
 from .sheet import Sheet, Turn
@@ -76,8 +76,6 @@ class Rows:
     CHECK = (("", "They say it's done", "light"),)  # and the message asks whether that is right
     CHANGE, LOCKED = ("change", "Change", "light"), ("locked", "Change", "light")
     AGAIN = (("again", "List again", "green"),)
-    TRY = (("offer", "Test an offer", "light"), ("try", "Test Buy", "light"))  # with yourself
-    TRY_SELLING = (("try", "Test Sell yours", "light"),)
 
     # ---------------------------------------------------------- where everything is
 
@@ -88,10 +86,8 @@ class Rows:
         before = {"asked": cls.ASKED, "apart": cls.AGREED, "join": cls.JOIN, "joined": cls.JOINED, "hold": cls.HOLD}
         trade = {**before, "meeting": cls.MEET, "told": cls.TOLD, "check": cls.CHECK}.get(row.trade)
         own = cls.LOCKED if row.locked else cls.CHANGE, ("out", "Remove" if row.out else "Unlist", "red")
-        if row.out:
-            return [cls.AGAIN, own] if row.again else [own]
         if row.own:
-            return [own, *([trade or (cls.TRY_SELLING if row.offer.buying else cls.TRY)] if TESTING else [])]
+            return [cls.AGAIN, own] if row.again else [own]
         if row.offer.buying:
             return [trade or (cls.NOTHING if row.lacks else cls.SELL)]
         return [trade or (("offer", "Make an offer", "light"), ("" if row.lacks else "buy", "Buy", "green"))]

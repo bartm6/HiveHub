@@ -404,10 +404,10 @@ def as_possible(values: dict) -> dict:
 def without_gaps(values: dict, before: dict) -> dict:
     """The same, but when the macro didn't know one of the faces ("?"), the bees that can wear a beequip come from the list."""
     bees = values.get("OnlyFor")
-    if not isinstance(bees, list) or all(isinstance(bee, str) and bee != "?" for bee in bees):
+    if not isinstance(bees, list) or "?" not in bees:
         return values
     known = BEEQUIPS.get((before | values).get("Beequip"))
-    return values | {"OnlyFor": list(known.bees) if known else [bee for bee in bees if isinstance(bee, str) and bee != "?"]}
+    return values | {"OnlyFor": list(known.bees) if known else [bee for bee in bees if bee != "?"]}
 
 
 # How much bond a bee needs from level 1 to 2, from 2 to 3, and so on. From https://bee-swarm-simulator.fandom.com/wiki/Bond.

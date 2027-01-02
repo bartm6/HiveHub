@@ -15,12 +15,11 @@ import { VERSION_FILE as VERSION_NAME, parts } from './app-version.mjs';
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const VERSION_FILE = join(ROOT, VERSION_NAME);
 const ADDRESS = 'https://github.com/bartm6/HiveHub';
-const OLD_ADDRESS = 'https://github.com/bartm6/BSScalc'; // GitHub sends everything from here on to the new one
 const WRANGLER = 'wrangler@4.150.0'; // the program of Cloudflare itself. npm gets it the first time
 const CLOUD_FILE = join(ROOT, 'hivehub/cloud.json'); // where the app finds that part
 const MAX_NORMAL_GIT_FILE = 95 * 1024 * 1024;
 const PATIENCE = 40 * 60; // the most seconds to wait for GitHub
-const PAUSE = Number(process.env.HIVEHUB_PAUSE ?? 10); // seconds between two looks
+const PAUSE = 10; // seconds between two looks
 
 function invoke(program, args, { capture = false, allowFailure = false, env = {} } = {}) {
   const isWindowsNpm = process.platform === 'win32' && program === 'npm';
@@ -66,9 +65,8 @@ export function normalizedGithubRemote(url) {
     /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i.exec(trimmed);
   return match ? match[1].toLowerCase() : null;
 }
-/** Under its new name or the old one. */
 export function isOwnRepository(url) {
-  return [ADDRESS, OLD_ADDRESS].map(normalizedGithubRemote).includes(normalizedGithubRemote(url));
+  return normalizedGithubRemote(url) === normalizedGithubRemote(ADDRESS);
 }
 export function pendingDeployVersion(subject, version) {
   return subject.trim() === `Deploy v${version}`;
@@ -305,7 +303,6 @@ async function main() {
   }
   const isDeployCommit = pendingDeployVersion(commitTitle(), version);
   const pending = isDeployCommit && !tagExists(currentTag);
-  const firstEver = !gitText('tag', '--list', 'v*');
 
   console.log('\n[1/6] Check the code');
   npm('run', 'check');
@@ -338,9 +335,6 @@ async function main() {
   if (pending) {
     // The last version didn't get published. It keeps its number, also with your changes.
     console.log(`\n[3/6] ${currentTag} isn't published yet, so this tries it again with the same number`);
-    npm('run', 'version:next', '--', 'same');
-  } else if (firstEver) {
-    console.log(`\n[3/6] The first version on GitHub: ${currentTag}`);
     npm('run', 'version:next', '--', 'same');
   } else {
     console.log('\n[3/6] Count the version up');

@@ -43,7 +43,6 @@ NO = {  # what Cloudflare says, and what that means
     "too often": NO_TRADE["too often"],
     "key": ("You're not logged in anymore", "Log in and try it again."),
 }
-INSPECT = "Press Inspect hive when you do, so that HiveHub knows it."
 
 
 class Shop(QObject):
@@ -68,7 +67,7 @@ class Shop(QObject):
         self.stall.asking, self.stall.lacking = self.trades.asking, self._lacking
         self.trades.says.connect(self.says)
         self.trades.answered.connect(self._on_offer_sent)
-        self.trades.changed.connect(self._renew)
+        self.trades.changed.connect(self.renew)
         one, two, three = theme.IN_MARKET
         self.pages = StickerGoods(self.stall, one), BeequipGoods(self.stall, two), YourListings(self.stall, three)
         self.section = Section(*((name, page, page.search) for name, page in zip(("Stickers", "Beequips", "Your listings"), self.pages)))
@@ -89,7 +88,7 @@ class Shop(QObject):
         self._late = QTimer(self, interval=self.LATE * 1000, singleShot=True)  # for when something doesn't come over your line
         self._late.timeout.connect(lambda: self._get(newest=True))
         self._unlock = QTimer(self, singleShot=True)  # until you can change one of your prices
-        self._unlock.timeout.connect(self._renew)
+        self._unlock.timeout.connect(self.renew)
         self.stall.load()
         for page in self.pages:
             page.asked.connect(lambda part, one, page=page: self._on_offer(page, part, one))
@@ -138,7 +137,7 @@ class Shop(QObject):
 
     def _on_clock(self) -> None:
         if self.stall.standing.out:  # it says how long that still takes
-            self._renew()
+            self.renew()
         self._sees = self._is_open
         if self._sees and self.section.window().isActiveWindow():
             self._look_after(self.EVERY / 2)
@@ -209,7 +208,7 @@ class Shop(QObject):
         if self._live:
             self._late.stop()
         if new:
-            self._renew()
+            self.renew()
             self._show_what_is_gone(before)
         self._knew = True
         if "offers" in said and "gone" not in said:  # everything, so that it has to get that only once
@@ -241,7 +240,7 @@ class Shop(QObject):
 
     def on_no_market(self) -> None:
         if self.stall.close():
-            self._renew()
+            self.renew()
 
     def on_collected(self) -> None:
         """Your account knows what you have now. What you don't have anymore is out of the Market by then."""
@@ -260,7 +259,7 @@ class Shop(QObject):
             self.trades.on_trades([])
             for page in {*self._selling, *self._choosing}:
                 page.cover(None)
-            self._renew()
+            self.renew()
         return another
 
     def on_trades(self, person: Person, trades: list, you: dict | None = None) -> None:
@@ -307,7 +306,8 @@ class Shop(QObject):
             if isinstance(page, Goods):
                 self._show_prices(page, yours)
 
-    def _renew(self) -> None:
+    def renew(self) -> None:
+        """Something is different: what is in the Market, what you have, or how far a trade is."""
         for page in (*self.pages, self._beequips, self._stickers):
             if page:
                 page.renew()
@@ -350,7 +350,7 @@ class Shop(QObject):
 
     def _on_offer(self, page: Covered, part: str, offer: Offer) -> None:
         trade = self.trades.asking(offer)
-        if part in ("buy", "sell", "try"):
+        if part in ("buy", "sell"):
             self._answer(page, offer)
         elif part == "offer" and self._ready():
             self._start(page, Sale(offer.item, about=offer.about, amount=offer.amount, offer=offer))
@@ -362,7 +362,7 @@ class Shop(QObject):
             self._out.add(offer.number)
             cloud.take_out(self._account.person, offer.number, self._tell)
             self.stall.take_out(offer.number)
-            self._renew()
+            self.renew()
         elif part in ("change", "locked"):
             self._change(page, offer)
         elif part == "again" and self._account.person and offer.number not in self._again:
@@ -370,17 +370,14 @@ class Shop(QObject):
             cloud.list_again(self._account.person, offer.number, self._tell)
 
     def _answer(self, page: Covered, offer: Offer) -> None:
-        """You want to buy it, or you have what somebody wants."""
-        having, yourself = self._mine.having(), offer.seller == self.stall.me
+        """You want to buy it, or you have what somebody wants. The button for that only works when you have enough."""
+        having = self._mine.having()
         if not self._ready():
             return
         if offer.buying and offer.beequip:
             fits = having.fitting(Part(offer.item, 1, offer.about))
-            nothing = "You don't have one like that" if offer.about else "You don't have that"
-            self._choose(page, fits, "Which one do you want to sell?", nothing, lambda one: self.trades.answer(offer, bee=list(one.place)))
-        elif self._lacking(offer) and (offer.buying or not yourself):
-            self.says.emit("You don't have that" if offer.buying else "You don't have enough for that", INSPECT, False)
-        elif yourself or offer.buying:
+            self._choose(page, fits, "Which one do you want to sell?", lambda one: self.trades.answer(offer, bee=list(one.place)))
+        elif offer.buying:
             self.trades.answer(offer)
         elif not having.known and (offer.signs or any(not part.beequip for part in offer.wants)):
             self.says.emit("Press Inspect hive first", "Then HiveHub knows what is in your Sticker Book.", False)
@@ -393,8 +390,7 @@ class Shop(QObject):
             self.trades.answer(offer, **({"bees": [list(one.place) for one in chosen]} if chosen else {}))
             return
         choices = self._mine.having().choices(needs, chosen)
-        question = f"Which {needs[len(chosen)].name} do you give?"
-        self._choose(page, choices, question, "You don't have enough for that", lambda one: self._pay(page, offer, needs, (*chosen, one)))
+        self._choose(page, choices, f"Which {needs[len(chosen)].name} do you give?", lambda one: self._pay(page, offer, needs, (*chosen, one)))
 
     # ---------------------------------------------------------- what you put there
 
@@ -444,10 +440,10 @@ class Shop(QObject):
         else:
             self._start(page, Sale(name, buying=buying))
 
-    def _choose(self, page: Covered, fits: list[Yours], question: str, nothing: str, then: Callable[[Yours], None]) -> None:
+    def _choose(self, page: Covered, fits: list[Yours], question: str, then: Callable[[Yours], None]) -> None:
         """One of your own beequips. When there is only one, that's the one."""
-        if not fits:
-            self.says.emit(nothing, INSPECT, False)
+        if not fits:  # what you have is different since you started to choose
+            self.says.emit(*NO["gone"], False)
             return
         if len(fits) == 1:
             then(fits[0])
@@ -537,6 +533,6 @@ class Shop(QObject):
         elif out:
             self._out.discard(out)
             self.stall.put_back(out)
-            self._renew()
+            self.renew()
         self.says.emit(*NO.get(why, self.trades.explain(why)), False)
         self._yours_changed()

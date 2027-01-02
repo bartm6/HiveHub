@@ -510,7 +510,7 @@ class Window(QWidget):
         self.your_beequips.put(self.mine.hive.cells, self.mine.kept)
         self.equipment.put(self.mine.gear)
         self.stickers.renew()
-        self.your_stickers.renew()
+        self.shop.renew()  # what you can sell and buy with all of that, and your own stickers
         self._show_buttons()
 
     def _sync(self) -> None:

@@ -1,6 +1,7 @@
 /* Buying something: what both people hear, and that nobody can do something that isn't theirs to do. */
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { Switchboard } from '../worker/index.js';
 import { startClocks } from '../worker/trades.js';
 import { DAY, ask, close, later, logIn, now, once_a_day, open, sleep } from './cloudflare.mjs';
 import { BAD, GOOD, MINE, ONE, SCARF, THEIRS, THREE, TWO, heard, last, market } from './people.mjs';
@@ -119,7 +120,7 @@ test('the two minutes only start when both are there', async () => {
 
 test('one trade at a time', async () => {
   const { env, zoe, bob, eve, moai, scarf, buy, say } = await market();
-  const [hers, his, eves] = [await open(env, zoe), await open(env, bob), await open(env, eve)];
+  const [hers, , eves] = [await open(env, zoe), await open(env, bob), await open(env, eve)];
   const [first, second] = [(await buy(bob, moai))[1].id, (await buy(eve, scarf))[1].id];
   const about = (line) => last(line).map(({ id, state, joined, ready, left }) => [id, state, joined, ready, left !== null]);
   assert.deepEqual(about(hers), [[first, 'asked', false, false, true], [second, 'asked', false, false, true]]);
@@ -230,7 +231,7 @@ test('selling what somebody wants', async () => {
 });
 
 test('rep', async () => {
-  const { env, zoe, bob, eve, moai, scarf, buy, trades, sell: put } = await market({ TESTING: 'yes' });
+  const { env, zoe, bob, eve, moai, scarf, buy, trades, sell: put } = await market();
   await ask(env, 'PUT /mine', { key: zoe, body: { ...MINE, book: { Moai: 40 } } });
   const sell = () => put({ item: 'Moai', signs: 1 });
   const trade = async (key, offer) => {
@@ -244,7 +245,6 @@ test('rep', async () => {
   assert.equal(changes() - before, 3); // that is on all of her listings
   assert.equal(await trade(bob, scarf), 1);
   assert.equal(changes() - before, 4); // the same person, so only this one is gone
-  assert.equal(await trade(zoe, await sell()), 1); // and herself
   assert.equal(await trade(eve, await sell()), 2);
   const his = await open(env, bob);
   await buy(bob, await sell());
@@ -256,7 +256,7 @@ test('rep', async () => {
 
 /** The same market, and a quick way to sell something there and to say that it's done. */
 async function practice() {
-  const all = await market({ TESTING: 'yes' });
+  const all = await market();
   const { env, zoe, trades: done } = all;
   await ask(env, 'PUT /mine', { key: zoe, body: { ...MINE, hive: [SCARF, ...THEIRS.hive], book: { Moai: 40, 'Red X': 9 } } });
   const sell = (what) => all.sell({ item: 'Moai', signs: 0, ...what });
@@ -274,25 +274,21 @@ test('what you sold and bought', async () => {
   await done(bob, moai);
   await buy(bob, await sell({ signs: 9 })); // that isn't done
   await say(zoe, { trade: (await buy(eve, await sell({ signs: 8 })))[1].id, say: 'no' });
-  await later(env, 16 * 60);
-  await done(zoe, await sell({ signs: 7 })); // with herself, to try it
   env.market.sqlite.exec(`UPDATE trades SET changed = id * 100 WHERE state = 'done'`);
 
   const about = { Potential: '1/5', Modifiers: ['+26% Energy'], Waxes: 0, WaxKinds: [] };
   const [first, second] = [{ id: 1, at: 100, item: 'Warm Scarf', about, amount: 1, signs: 3, wants: [['Kazoo', 1, BAD]] }, { id: 2, at: 200, item: 'Moai', about: null, amount: 1, signs: 5, wants: [] }];
   const [to_bob, from_zoe] = [{ me: 'seller', other: 99, name: 'Bob', username: 'bob' }, { me: 'buyer', other: 4815, name: 'Zoë', username: 'zoe_bees' }];
   assert.deepEqual((await mine(bob)).trades, [{ ...second, ...from_zoe }, { ...first, ...from_zoe }]); // the newest first
-  const hers = (await mine(zoe)).trades;
-  assert.deepEqual(hers.slice(1), [{ ...second, ...to_bob }, { ...first, ...to_bob }]);
-  assert.deepEqual([hers[0].me, hers[0].other, hers[0].signs, hers.length], ['seller', 4815, 7, 3]); // it's there only once
+  assert.deepEqual((await mine(zoe)).trades, [{ ...second, ...to_bob }, { ...first, ...to_bob }]);
   assert.deepEqual((await mine(eve)).trades, []);
   assert.equal((await ask(env, 'GET /account'))[0], 401);
 
   // An app that has those already only gets what came after it. The last second counts too, because there can be another one in that.
   assert.deepEqual(await mine(bob, 101), { since, trades: [{ ...second, ...from_zoe }], done: 2 });
-  assert.deepEqual([(await mine(bob, 200)).trades.length, (await mine(bob, 201)).trades.length, (await mine(zoe, 'x')).trades.length], [1, 0, 3]);
+  assert.deepEqual([(await mine(bob, 200)).trades.length, (await mine(bob, 201)).trades.length, (await mine(zoe, 'x')).trades.length], [1, 0, 2]);
   const many = async (key) => heard(await open(env, key))[0].done; // and with this an app knows whether it has all of them
-  assert.deepEqual([await many(zoe), await many(eve)], [3, 0]);
+  assert.deepEqual([await many(zoe), await many(eve)], [2, 0]);
 });
 
 test('what something sold for', async () => {
@@ -303,10 +299,7 @@ test('what something sold for', async () => {
   await done(bob, await sell({ signs: 1, wants: [['Leo Star Sign', 2]], amount: 2 })); // those are Star Signs too
   assert.equal(worth().Moai, 3.25); // the first one was 5, and these two are 1.5 each
   await done(bob, await sell({ signs: 30 }), { gives: { signs: 20, wants: [] } }); // what he really paid
-  await done(zoe, await sell({ signs: 7 }));
-  assert.deepEqual(await sold('Moai'), [[1, 0, 5, 5, []], [2, 0, 3, 1, [['Leo Star Sign', 2]]], [1, 0, 20, 20, []], [1, 0, 7, 7, []]]);
-  env.TESTING = undefined; // and later it doesn't count when you buy from yourself
-  assert.deepEqual((await sold('Moai')).at(-1), [1, 0, 20, 20, []]);
+  assert.deepEqual(await sold('Moai'), [[1, 0, 5, 5, []], [2, 0, 3, 1, [['Leo Star Sign', 2]]], [1, 0, 20, 20, []]]);
   await done(bob, scarf, { gives: { signs: 4, wants: [] } });
   assert.deepEqual(await sold('Warm Scarf'), [[1, 1, 4, 4, []]]);
   env.market.sqlite.exec(`UPDATE trades SET changed = ${now() - 5 * DAY}, tell = 4815 WHERE item = 'Warm Scarf'`);
@@ -314,12 +307,12 @@ test('what something sold for', async () => {
   await say(zoe, { trade: trades.find((one) => one.item === 'Warm Scarf').id, say: 'seen' });
   assert.equal(Math.round((await ask(env, 'GET /prices?item=Warm%20Scarf'))[1].sold[0][0] / DAY), 5); // it was done before that
   for (const wrong of ['', '?item=', '?item=Something', '?item=constructor']) assert.equal((await ask(env, `GET /prices${wrong}`))[0], 400);
-  const plan = env.market.sqlite.prepare(`EXPLAIN QUERY PLAN SELECT changed FROM trades WHERE item = 'Moai' AND state = 'done' AND (seller <> buyer OR 0) ORDER BY id DESC LIMIT 500`).all();
+  const plan = env.market.sqlite.prepare(`EXPLAIN QUERY PLAN SELECT changed FROM trades WHERE item = 'Moai' AND state = 'done' ORDER BY id DESC LIMIT 500`).all();
   assert.match(plan.map((one) => one.detail).join(), /^SEARCH trades USING INDEX trades_done \(item=\?\)$/); // it doesn't have to go over all trades
 });
 
 test('what the items in a price are worth', async (t) => {
-  const { env, bob, zoe, moai, sell, done, sold, worth } = await practice();
+  const { env, bob, moai, sell, done, sold, worth } = await practice();
   await done(bob, await sell({ item: 'Red X', signs: 2, wants: [['Kazoo', 1, { Potential: '4/5' }]] })); // nobody knows what a Kazoo is worth
   assert.deepEqual([await sold('Red X'), worth()], [[], {}]);
   const unknown = async (item) => (await ask(env, `GET /prices?item=${encodeURIComponent(item)}`))[1].unknown;
@@ -344,16 +337,6 @@ test('what the items in a price are worth', async (t) => {
   for (let i = 0; i < 9; i++) await done(bob, await sell({ signs: 4 }));
   assert.ok(worth().Moai > 4 && worth().Moai < 8); // the newest ones say the most
 
-  env.TESTING = undefined;
-  env.market.sqlite.exec('DELETE FROM worth');
-  const hers = await sell({ signs: 8 });
-  env.TESTING = 'yes';
-  await open(env, zoe);
-  const { id } = (await ask(env, 'POST /trades', { key: zoe, body: { offer: hers, amount: 1, signs: 8, wants: [] } }))[1];
-  for (const what of ['yes', 'join']) assert.equal((await ask(env, 'POST /trades', { key: zoe, body: { trade: id, say: what } }))[0], 200);
-  env.TESTING = undefined;
-  assert.equal((await ask(env, 'POST /trades', { key: zoe, body: { trade: id, say: 'done' } }))[0], 200);
-  assert.deepEqual(worth(), {}); // a trade with yourself says nothing
   t.mock.method(console, 'error', () => {});
   env.market.sqlite.exec('DROP TABLE worth');
   await done(bob, await sell({ signs: 5 })); // and a problem with this never stops a trade
@@ -561,24 +544,40 @@ test('the seller is gone for two weeks', async () => {
   assert.deepEqual([env.market.rows('offers'), env.market.rows('faults')], [[], []]); // and nobody did something wrong
 });
 
-test('buying something from yourself, to try it', async () => {
-  const { env, zoe, moai, scarf, buy, does, meet } = await market({ TESTING: 'yes' });
-  const line = await open(env, zoe);
-  const states = () => last(line).map(({ me, state, fault }) => [me, state, fault]);
-  const { id } = (await buy(zoe, moai))[1];
-  assert.deepEqual([states(), last(line)[0].name], [[['seller', 'asked', null], ['buyer', 'asked', null]], 'Zoë']);
-  await meet(zoe, id);
-  await does(zoe, id, 'again'); // with one click it's another server
-  assert.deepEqual([states()[0], last(line)[0].server], [['seller', 'meeting', null], null]);
-  await does(zoe, id, 'done'); // and that is one click too
-  assert.deepEqual([last(line), env.market.rows('trades')[0].state], [[], 'done']);
-  assert.deepEqual(env.market.rows('worth'), [{ item: 'Moai', signs: 5, trades: 1 }]);
+test('nobody can trade with themselves', async () => {
+  const { env, zoe, moai, scarf, buy, say } = await market();
+  const wanted = (await ask(env, 'POST /market', { key: zoe, body: { item: 'Moai', buying: true, amount: 1, signs: 0, wants: [['Red X', 1]] } }))[1].id;
+  const SOLD = [409, { error: 'sold' }];
+  assert.deepEqual([await buy(zoe, moai), await buy(zoe, scarf, { gives: { signs: 0, wants: [['Moai', 1]] } })], [SOLD, SOLD]);
+  assert.deepEqual(await say(zoe, { offer: wanted, amount: 1, signs: 0, wants: [['Red X', 1]] }), SOLD);
+  assert.deepEqual(env.market.rows('trades'), []);
+});
 
-  const { id: other } = (await buy(zoe, scarf))[1];
-  await later(env, 400);
-  assert.deepEqual(states(), [['seller', 'late', 'me'], ['buyer', 'late', 'me']]);
-  await does(zoe, other, 'seen');
-  assert.deepEqual([last(line), env.market.rows('faults').length], [[], 1]);
+test('what was only a test is gone', async () => {
+  const { env, zoe, bob, eve, moai, scarf, buy, trades, sell } = await market();
+  await trades(bob, moai); // that is a real one
+  await buy(eve, scarf);
+  const before = env.market.rows('trades');
+  assert.deepEqual(before.map(({ state, seller, buyer }) => [state, seller, buyer]), [['done', 4815, 99], ['asked', 4815, 66]]);
+  // Until version 0.46 people could trade with themselves. Some of those were done, some went wrong, and one was still going on.
+  const add = (table, one) => env.market.sqlite.prepare(`INSERT INTO ${table} (${Object.keys(one)}) VALUES (${Object.keys(one).map(() => '?')})`).run(...Object.values(one));
+  for (const [i, state] of ['done', 'meeting', 'late'].entries()) add('trades', { ...before[0], id: 50 + i, state, buyer: 4815, buyer_name: 'Zoë', buyer_username: 'zoe_bees', signs: 9999 });
+  const swap = { ...before[0], id: 60, item: 'Red X', signs: 0, wants: '[["Moai",1]]' };
+  add('trades', swap); // and what somebody else really gave for this was worth as much as that
+  for (const other of [4815, 99]) add('faults', { person: 4815, other, thing: 'Moai', why: 'late', at: now(), sure: 1 });
+  env.market.sqlite.exec('UPDATE worth SET signs = 9999');
+  env.market.sqlite.exec('UPDATE trades SET worth = 9999');
+  env.market.sqlite.exec('DELETE FROM steps WHERE step = 2');
+  new Switchboard(env.board.state, env); // and then the new code is there
+  const real = [...before, swap].map((one) => ({ ...one, worth: null }));
+  assert.deepEqual(['trades', 'faults', 'worth'].map((table) => env.market.rows(table)), [real, [], []]);
+  assert.deepEqual(env.market.rows('offers').map(({ id }) => id), [scarf]); // what is in the Market stays
+  const [[, moais], [, crosses]] = [await ask(env, 'GET /prices?item=Moai'), await ask(env, 'GET /prices?item=Red%20X')];
+  assert.deepEqual([moais.sold.map(([, ...rest]) => rest), moais.unknown], [[[1, 0, 5, 5, []]], []]); // and so does what somebody else really paid
+  assert.deepEqual([crosses.sold, crosses.unknown], [[], ['Moai']]);
+  assert.equal((await ask(env, 'GET /account', { key: zoe }))[1].done, 2);
+  await trades(bob, await sell({ item: 'Red X', signs: 3 }));
+  assert.deepEqual(env.market.rows('worth'), [{ item: 'Red X', signs: 3, trades: 1 }]);
 });
 
 test('when the switchboard has a problem, the rest still works', async (t) => {

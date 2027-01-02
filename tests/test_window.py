@@ -221,11 +221,11 @@ def test_change_a_beequip(window):
     assert bonuses()[2:] == ["[Hive Bonus] +12% Convert Rate At Hive"]
 
 
-def test_an_old_beequip_of_your_own(make_window):
-    """The versions before this one could save amounts that aren't possible, and more numbers of a bee."""
-    files.save("hive", json.dumps([PUPPY | {"Beequip": "Elf Cap", "Modifiers": ["[Hive Bonus] +118% Convert Rate At Hive"], "Energy": "5 / 571"}]))
+def test_a_saved_beequip_that_is_not_possible(make_window):
+    """What is known about it can be different now. Then it gets the nearest amount that it can have, and what every one has."""
+    files.save("hive", json.dumps([PUPPY | {"Beequip": "Elf Cap", "Modifiers": ["[Hive Bonus] +118% Convert Rate At Hive"]}]))
     bee = make_window().hive.cells[1, 8]
-    assert len(bee["Modifiers"]) == 3 and bee["Modifiers"][2] == "[Hive Bonus] +13% Convert Rate At Hive" and "Energy" not in bee
+    assert len(bee["Modifiers"]) == 3 and bee["Modifiers"][2] == "[Hive Bonus] +13% Convert Rate At Hive"
 
 
 def test_every_bee_and_beequip_can_be_drawn(window):
@@ -892,8 +892,8 @@ def test_the_line_goes_on_while_you_look(window, monkeypatch):
     assert not tab._clock.isActive()
 
 
-def test_no_pictures_are_kept(window, make_window):
-    """Not a face that the macro didn't know, and not the ones that older versions kept."""
+def test_a_face_that_the_macro_did_not_know(window, make_window):
+    """Then the bees that can wear a beequip come from the list."""
     scarf = {"Row": 7, "Column": 4, "Bee": "Rad", "Level": 15, "Beequip": "Warm Scarf"}
     window._on_row(dict(scarf))
     window._on_row({"Row": 7, "Column": 4, "OnlyFor": ["Basic", "Rad", "?", "Frosty", "Shy"], "Waxes": 2, "WaxKinds": ["Soft Wax", "Hard Wax, failed"]})
@@ -902,15 +902,13 @@ def test_no_pictures_are_kept(window, make_window):
     window._save_hive()
     assert "Hard Wax, failed" in files.saved("hive")
     window.close()
-    files.save("hive", json.dumps([scarf | {"OnlyFor": ["Basic", {"png": "iVBO"}], "Waxes": 1, "WaxPictures": [{"png": "iVBO"}]}]))
+    files.save("hive", json.dumps([scarf | {"OnlyFor": ["Basic", "?"], "Waxes": 1}]))
     again = make_window()
-    assert again.hive.cells[3, 6]["OnlyFor"] == bee["OnlyFor"] and "WaxPictures" not in again.hive.cells[3, 6]
+    assert again.hive.cells[3, 6]["OnlyFor"] == bee["OnlyFor"]
     click_cell(again, 3, 6)
     click(again.side.bee, "show")
     again.hive.change((3, 6), WaxKinds=["Soft Wax", "Hard Wax, failed", "Swirled Wax", "Caustic Wax", "Wax"], Waxes=5)
     again.grab()
-    again._save_hive()
-    assert "png" not in files.saved("hive")
 
 
 def test_only_beequips_that_exist(window, make_window):

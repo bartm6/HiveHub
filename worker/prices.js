@@ -5,7 +5,7 @@
  * What an item is worth now is in the table worth, and what somebody really paid is in their trade.
  */
 import { now } from './logins.js';
-import { isItem, isSign, starsIn } from './market.js';
+import { isSign, starsIn } from './market.js';
 import { IN } from './talk.js';
 
 const SOLD = 500; // trades in a graph, the newest ones
@@ -32,7 +32,6 @@ function worthOf({ signs, wants }, known) {
 /** This trade is done, so now it's known better what such an item is worth. Gives what this one was, or null when nobody knows that. A
  * problem with this is no reason to stop a trade. */
 export function counted(market, trade) {
-  if (trade.seller === trade.buyer && !market.env.TESTING) return null;
   try {
     const wants = JSON.parse(trade.wants);
     const worth = worthOf({ signs: trade.signs, wants }, worthsOf(market, wants));
@@ -56,11 +55,9 @@ export function counted(market, trade) {
  * they are in `unknown`. */
 export function prices(market, item) {
   const found = market.ask(
-    `SELECT ?2 - changed AS age, amount, signs, wants, about, worth FROM trades
-       WHERE item = ?1 AND state = 'done' AND (seller <> buyer OR ?3) ORDER BY id DESC LIMIT ${SOLD}`,
+    `SELECT ?2 - changed AS age, amount, signs, wants, about, worth FROM trades WHERE item = ?1 AND state = 'done' ORDER BY id DESC LIMIT ${SOLD}`,
     item,
     now(),
-    market.env.TESTING ? 1 : 0,
   );
   const trades = found.map((one) => ({ ...one, about: JSON.parse(one.about), wants: JSON.parse(one.wants) }));
   // When they traded, nobody knew what something in it was worth. By now that can be different.

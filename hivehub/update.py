@@ -24,7 +24,7 @@ from .web import ask
 
 log = logging.getLogger(__name__)
 
-RELEASES = os.environ.get("HIVEHUB_RELEASES", "https://github.com/bartm6/HiveHub/releases")
+RELEASES = "https://github.com/bartm6/HiveHub/releases"
 NEWEST = RELEASES + "/latest/download/version.json"
 
 

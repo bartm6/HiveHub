@@ -19,7 +19,7 @@ from .web import ask
 log = logging.getLogger(__name__)
 
 GAME = 1537690962  # the number of Bee Swarm Simulator at Roblox
-LIST = os.environ.get("HIVEHUB_SERVERS", f"https://games.roblox.com/v1/games/{GAME}/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100")
+LIST = f"https://games.roblox.com/v1/games/{GAME}/servers/Public?sortOrder=Asc&excludeFullGames=true&limit=100"
 LOGS = Path(os.environ.get("LOCALAPPDATA") or Path.home()) / "Roblox" / "logs"
 ROOM = 3  # so many places have to be free, because somebody else can come in too
 AGAIN = 1, 3  # seconds before it asks that list again. Now and then Roblox is too busy, or gives an empty one

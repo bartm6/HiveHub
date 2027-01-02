@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { DAY, ask, close, later, logIn, looks, now, once_a_day, open, place, sleep } from './cloudflare.mjs';
-import { BOB, EVE, MINE, ONE, SCARF, THEIRS, heard, last, market } from './people.mjs';
+import { BOB, EVE, MINE, ONE, SCARF, heard, last, market } from './people.mjs';
 
 const MINUTE = 60;
 const MARKET = (line) => line.heard.flatMap(({ market }) => market ?? []);
@@ -53,7 +53,7 @@ for (const seed of [174, 322, 470]) {
   test(`whatever happens, an app has the same as the Market (${seed})`, async () => {
     const roll = dice(seed);
     const pick = (list) => list[roll(list.length)];
-    const { env, zoe, bob, eve } = await market({ TESTING: undefined });
+    const { env, zoe, bob, eve } = await market();
     const dan = await open(env, await logIn(env, { sub: '55', name: 'Dan', preferred_username: 'dan' })); // he only looks
     let sees = false;
     const everything = { book: { Moai: 9, 'Red X': 9, Saturn: 9, 'Leo Star Sign': 60 }, stack: null, age: 0 };
@@ -263,7 +263,7 @@ test('what a new line hears', async () => {
 });
 
 test('your own listings are always there, also when the Market is closed', async () => {
-  const { env, zoe, bob, moai, scarf, sell, buy, meet, does } = await market({ TESTING: undefined });
+  const { env, zoe, bob, moai, scarf, sell, buy, meet, does } = await market();
   const [hers, his] = [await open(env, zoe, '0.40'), await open(env, bob, '0.40')];
   const { you } = heard(hers)[0];
   assert.deepEqual(you.offers.map(({ id, age, fixed, ...one }) => [id, age < 3, fixed > 297, one]), [
@@ -349,7 +349,7 @@ test('who opens the Market gets what they missed, and then every change until th
 });
 
 test('the rest is nobody else\'s business', async () => {
-  const { env, zoe, bob, eve, moai, buy, does } = await market({ TESTING: undefined });
+  const { env, zoe, bob, eve, moai, buy, does } = await market();
   const [his, eves] = [await open(env, bob, '0.40'), await open(env, eve, '0.40')];
   const { id } = (await buy(bob, moai))[1];
   await buy(eve, moai);
@@ -386,7 +386,7 @@ test('a new line of who has the Market open already', async () => {
 });
 
 test('a line that is silent is closed when there is something to say', async () => {
-  const { env, zoe, bob, moai, sell, buy } = await market({ TESTING: undefined });
+  const { env, zoe, bob, moai, sell, buy } = await market();
   const before = new App(await ofAll(env));
   const [hers, his] = [await open(env, zoe, '0.40'), await opens(env, bob)];
   await sleep(env, his, 149);
@@ -432,7 +432,7 @@ test('who comes and goes', async () => {
 });
 
 test('somebody with only things that are out is not in the Market', async () => {
-  const { env, zoe, bob, moai, scarf, buy, does } = await market({ TESTING: undefined });
+  const { env, zoe, bob, moai, scarf, buy, does } = await market();
   const [his, hers] = [await opens(env, bob), await open(env, zoe, '0.40')];
   for (const offer of [moai, scarf]) await does(zoe, (await buy(bob, offer))[1].id, 'no');
   assert.deepEqual([(await ofAll(env)).offers, (await ofAll(env)).online], [[], []]);
@@ -446,7 +446,7 @@ test('somebody with only things that are out is not in the Market', async () => 
 });
 
 test('what goes out by itself is gone for everybody', async () => {
-  const { env, zoe, bob, eve, moai, scarf, sell, buy } = await market({ TESTING: undefined });
+  const { env, zoe, bob, eve, moai, scarf, sell, buy } = await market();
   const dan = await logIn(env, { sub: '55', name: 'Dan', preferred_username: 'dan' });
   const his = await opens(env, dan);
   const app = new App(await ofAll(env));
@@ -503,7 +503,7 @@ test('a trade that is done comes over the line', async () => {
 });
 
 test('a click is one trip to who you are, and one to the Market', async () => {
-  const { env, zoe, bob, moai, sell, does, say } = await market({ TESTING: undefined });
+  const { env, zoe, bob, moai, sell, does, say } = await market();
   const all = [];
   /** This asks so many things of the database with everybody, goes to the switchboard so many times, and asks at most so many things there. */
   const takes = async (name, people, trips, questions, what) => {

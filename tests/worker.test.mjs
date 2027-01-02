@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { isNewer } from '../worker/updates.js';
-import { DAY, ask, close, letter, logIn, now, once_a_day, open, packed, pair, place, releases, roblox } from './cloudflare.mjs';
+import { DAY, ROBLOX, ask, close, letter, logIn, now, once_a_day, open, packed, pair, place, releases, roblox } from './cloudflare.mjs';
 
-const ROBLOX = place().ROBLOX;
 const own = /KEY = (\{[^}]+\})/.exec(readFileSync(new URL('../worker/roblox.js', import.meta.url), 'utf8'))[1];
 const HIVE = [{ Column: 1, Row: 1, Bee: 'Spicy', Level: 16, Beequip: 'Beret' }];
 const found = (age, book = { Bee: 2 }) => ({ age, hive: HIVE, book, stack: { Bee: true } });

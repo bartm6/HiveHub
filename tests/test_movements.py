@@ -5,8 +5,9 @@ import time
 
 import numpy as np
 import pytest
+from test_reading import middle_of
 
-from hivehub import comb, files
+from hivehub import files
 from hivehub.macro import Macro
 from hivehub.tools import Finished, Tools
 
@@ -87,7 +88,7 @@ class Hive:
 
     def cell(self, x, y):
         for place in self.bees:
-            middle = comb.middle_of(*place, 1920, 1080, PLACE)
+            middle = middle_of(*place, 1920, 1080, PLACE)
             if abs(middle[0] - x) < 40 and abs(middle[1] - y) < 40:
                 return place
         return None
@@ -147,7 +148,7 @@ class Hive:
                 box(665, 460, 145, 40, LABEL)
         elif self.card is None and self.over and self.now > self.since + 0.2:
             text, _, beequip = self.bees[self.over]
-            left, middle = 693 if self.over[0] < 3 else 1227, comb.middle_of(*self.over, 1920, 1080, PLACE)[1]
+            left, middle = 693 if self.over[0] < 3 else 1227, middle_of(*self.over, 1920, 1080, PLACE)[1]
             left -= 200 if self.over[0] < 3 else 0
             tall = 70 if beequip else 32
             box(left, middle - tall / 2, 200, tall, (97, 88, 51))

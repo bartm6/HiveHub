@@ -76,11 +76,8 @@ export function tradesOf(market, people) {
   };
   const of = (person) =>
     all
-      .filter(({ state, tell: who }) => GOES_ON.includes(state) || who === 0 || who === person)
-      .flatMap((one) => [
-        ...(one.seller === person ? [seenBy(one, 'seller', 'buyer')] : []),
-        ...(one.buyer === person ? [seenBy(one, 'buyer', 'seller')] : []),
-      ]);
+      .filter(({ seller, buyer, state, tell: who }) => [seller, buyer].includes(person) && (GOES_ON.includes(state) || who === 0 || who === person))
+      .map((one) => (one.seller === person ? seenBy(one, 'seller', 'buyer') : seenBy(one, 'buyer', 'seller')));
   return new Map(people.map((person) => [person, of(person)]));
 }
 
@@ -149,7 +146,7 @@ function askFor(market, person, me, { offer: number, amount, signs, wants, bee, 
     number,
     time,
   );
-  if (!offer || (offer.seller === person && !market.env.TESTING)) return no(409, 'sold');
+  if (!offer || offer.seller === person) return no(409, 'sold');
   if (amount !== offer.amount || signs !== offer.signs || JSON.stringify(wants) !== offer.wants) return no(409, 'changed');
   if (offer.buying && other) return no(400, 'this is not a trade');
   const before = market.ask(
@@ -172,7 +169,7 @@ function askFor(market, person, me, { offer: number, amount, signs, wants, bee, 
   const { about, why } = offer.buying ? answerWith(mine, offer, bee) : { about: offer.about };
   let price = { signs: offer.signs, wants: JSON.parse(offer.wants) };
   if (other) price = given(mine, other);
-  else if (!offer.buying && offer.seller !== person) price = paid(mine, price, bees); // who only tries it with themselves doesn't need it
+  else if (!offer.buying) price = paid(mine, price, bees);
   if (why || price.why) return no(409, (why ?? price.why) === 'gone' ? 'not yours' : (why ?? price.why));
   const words = JSON.stringify(price.wants);
   const same = nos.some((one) => one.about === about && one.signs === price.signs && one.wants === words);
@@ -353,8 +350,8 @@ const othersWait = (market, { id, seller, buyer }) =>
 const stoppedBy = (who, time) =>
   `CASE state WHEN 'asked' THEN NULL WHEN 'meeting' THEN ${NOBODY_KNOWS} ELSE
      CASE WHEN until >= ${time} THEN ${who} WHEN until < ${time} THEN ${NOT_READY} WHEN ${who} = ${ASKED} AND NOT offered THEN ${who} END END`;
-/** Two of them have to say it. When you try it with yourself, that is one. */
-const AGREES = '(said = seller + buyer - ?2 OR seller = buyer)';
+/** Both of them have to say that it's done, and the other one did that already. */
+const AGREES = 'said = seller + buyer - ?2';
 
 /** What the two people can say: what that does, and when they can. ?1 is the trade, ?2 who says it and ?3 the time. The other one is
  * seller + buyer - ?2. */
@@ -380,7 +377,7 @@ const SAYS = {
     `(?2 IN (seller, buyer) AND state IN ('yes', 'meeting')) OR (${ASKER} = ?2 AND state = 'asked')`,
   ],
   // Without the time, because that isn't when it was done
-  seen: ['tell = CASE WHEN tell = 0 AND seller <> buyer THEN seller + buyer - ?2 END', '?2 IN (seller, buyer) AND tell IN (0, ?2)'],
+  seen: ['tell = CASE tell WHEN 0 THEN seller + buyer - ?2 END', '?2 IN (seller, buyer) AND tell IN (0, ?2)'],
 };
 const ANY_TIME = ['not done', 'seen']; // those don't need to know the time
 

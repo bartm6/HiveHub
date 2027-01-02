@@ -44,7 +44,7 @@ test('only the own repository counts', () => {
     'git@github.com:bartm6/HiveHub.git',
   ]) {
     assert.equal(normalizedGithubRemote(url), 'bartm6/hivehub');
-    assert.ok(isOwnRepository(url) && isOwnRepository(url.replace('HiveHub', 'BSScalc')), 'the old name is fine too');
+    assert.ok(isOwnRepository(url), url);
   }
   assert.equal(normalizedGithubRemote('https://example.com/bartm6/HiveHub'), null);
   for (const url of ['https://github.com/bartm6/website', 'https://github.com/other/HiveHub', '']) assert.ok(!isOwnRepository(url));
