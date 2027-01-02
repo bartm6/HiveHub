@@ -19,6 +19,7 @@ from .game import STOP_KEY, colour_title
 from .hive import NOTHING, SHAPE, Contents, Hive
 from .honey import Diary, Watch
 from .honey_tab import HoneyTab
+from .level import HiveLevel, levels_of
 from .macro import Macro
 from .mine import Mine
 from .overlay import Overlay
@@ -47,15 +48,15 @@ class _Post(QObject):
 
 
 class _Board(Panel):
-    """The hive hangs on a light blue board, as wide as it has to be for its height. The cards are next to it, and the
-    buttons that belong to the hive are in the corner."""
+    """The hive hangs on a light blue board, as wide as it has to be for its height. The cards are next to it. Above those are the buttons
+    that belong to the hive, and below them is its level."""
 
     ROOM, BETWEEN = 16, 8
 
-    def __init__(self, hive: Hive, side: Side, *buttons: Button) -> None:
+    def __init__(self, hive: Hive, side: Side, level: HiveLevel, *buttons: Button) -> None:
         super().__init__(None, self.ROOM, theme.INSIDE)
-        self._hive, self._side, self._buttons = hive, side, buttons
-        for one in (hive, side, *buttons):
+        self._hive, self._side, self._level, self._buttons = hive, side, level, buttons
+        for one in (hive, side, level, *buttons):
             one.setParent(self)
 
     @classmethod
@@ -69,6 +70,7 @@ class _Board(Panel):
         self.place_buttons()
         self._side.above = self._buttons[0].height()
         self._side.setGeometry(wide + 2 * room + GAP, room, self.width() - wide - 3 * room - GAP, high)
+        self._level.setGeometry(self._side.x(), room + high - self._level.HIGH, self._side.width(), self._level.HIGH)
 
     def place_buttons(self) -> None:
         right = self.width() - self.ROOM
@@ -159,7 +161,7 @@ class Window(QWidget):
         self.account.left.connect(self._on_left)
 
         self.hive = Hive()
-        self.side = Side(self.hive)
+        self.side, self.level = Side(self.hive), HiveLevel()
         one, two, three = theme.IN_COLLECTABLES
         self.combos, self.stickers, self.beequips = Combos(one), Stickers(self.mine.album, two), Beequips(three)
         one, two = theme.IN_CHARACTER
@@ -194,7 +196,7 @@ class Window(QWidget):
             ("Stickers", self.your_stickers, self.your_stickers.search),
             ("Account", self.profile, None),
         )
-        self._board = _Board(self.hive, self.side, self.clear, self.undo, self.load)
+        self._board = _Board(self.hive, self.side, self.level, self.clear, self.undo, self.load)
         self.pages = QStackedWidget()
         for page in (self._board, self.collectables, self.character, self.shop.section, self.user):
             self.pages.addWidget(page)
@@ -299,11 +301,12 @@ class Window(QWidget):
                     page.prepare()
 
     def _show_buttons(self) -> None:
-        """The ones in the corner of the hive. They are gray when there is nothing to do for them."""
+        """The ones in the corner of the hive, and its level. The buttons are gray when there is nothing to do for them."""
         for one, works in ((self.clear, self.hive.cells or self.hive.locked), (self.undo, self._steps), (self.load, self.mine.hive.cells)):
             one.setEnabled(not self._playing and bool(works))
         self.side.source = "Load hive" if self.mine.hive.cells else "Inspect hive"
         self.side.update()
+        self.level.put(None if self._playing else levels_of(self.hive.cells, self.mine))  # with only a part of the bees it's wrong
 
     # ---------------------------------------------------------- playing the macro
 

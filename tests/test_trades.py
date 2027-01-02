@@ -1131,6 +1131,7 @@ def test_what_is_out(world, monkeypatch):
     world.says(out=[out(HERS, 700, "late", 1), out(offer(5, "Saturn", 1, seller=4815, name="Zoë"), None, "month", 0)])
     assert looked == []  # what is new for everybody comes over the line too
     assert [row.offer.item for row in grid.items] == ["Saturn", "Red X", "Moai"]  # it doesn't know that yet, but the Moai is there only once
+    assert window.shop.pages[2].listings.kinds.names == ["Want to sell (3)", "Want to buy (0)"]
     window.notice.lines = ()
     put(window, 3, [HIS, offer(4, "Red X", 3, seller=4815, name="Zoë")], {"99"})
     rows = {row.offer.item: row for row in grid.items}

@@ -19,7 +19,7 @@ from . import cloud, files, market, prices, theme
 from .account import Account
 from .facts import Beequip, Sticker
 from .line import Line
-from .listings import BeequipGoods, Choosing, Goods, StickerGoods, YourOffers
+from .listings import BeequipGoods, Choosing, Goods, StickerGoods, YourListings
 from .market import Offer, Part, Stall, lasting, read_standing, same_beequip
 from .mine import Mine, Yours
 from .roblox import Person
@@ -36,8 +36,8 @@ if TYPE_CHECKING:
 log = logging.getLogger(__name__)
 NO = {  # what Cloudflare says, and what that means
     "gone": NO_TRADE["not yours"],
-    "already": ("You want exactly that already", "It's in Your offers."),
-    "too many": ("You have 60 offers already", "Unlist something first."),
+    "already": ("You want exactly that already", "It's in Your listings."),
+    "too many": ("You have 60 listings already", "Unlist something first."),
     "unknown": NO_TRADE["unknown"],
     "too soon": ("You can't change it yet", "A price stays for at least 5 minutes."),
     "too often": NO_TRADE["too often"],
@@ -70,8 +70,8 @@ class Shop(QObject):
         self.trades.answered.connect(self._on_offer_sent)
         self.trades.changed.connect(self._renew)
         one, two, three = theme.IN_MARKET
-        self.pages = StickerGoods(self.stall, one), BeequipGoods(self.stall, two), YourOffers(self.stall, three)
-        self.section = Section(*((name, page, page.search) for name, page in zip(("Stickers", "Beequips", "Your offers"), self.pages)))
+        self.pages = StickerGoods(self.stall, one), BeequipGoods(self.stall, two), YourListings(self.stall, three)
+        self.section = Section(*((name, page, page.search) for name, page in zip(("Stickers", "Beequips", "Your listings"), self.pages)))
         self.section.tabs.changed.connect(lambda _: self.look_soon())
         self._beequips: YourBeequips | None = None  # the pages in the tab User
         self._stickers: YourStickers | None = None

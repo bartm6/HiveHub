@@ -14,7 +14,7 @@ TABS = "#FFEA6D", "#FFD884", "#DDE79A", "#B9E2D2", "#D8C8F6"  # the tabs Hive, C
 # The tabs inside of a tab fit with that one, but it's easy to tell them apart, also when they aren't open.
 IN_COLLECTABLES = "#FFE461", "#FFAF50", "#FF8C70"  # Hive combos, Stickers and Beequips
 IN_CHARACTER = "#F4E156", "#B4DB7E"  # Honey and Equipment
-IN_MARKET = "#A2E59B", "#7FD8D0", "#8FC0F0"  # Stickers, Beequips and Your offers
+IN_MARKET = "#A2E59B", "#7FD8D0", "#8FC0F0"  # Stickers, Beequips and Your listings
 IN_USER = "#B9A0F2", "#F4A3D0", "#9DBBF7"  # Beequips, Stickers and Account. Collectables has the first two too, in other colours
 INSIDE = "#D2E6F3"  # behind what is on all of those pages, and behind the hive
 CARD, CARD_OVER = "#EEF5F9", "#FFFFFF"  # a card or a graph on such a page, and a card with the mouse on it

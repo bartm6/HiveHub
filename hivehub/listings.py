@@ -269,7 +269,7 @@ class Rows:
 
 
 class StickerRows(Rows):
-    """Nothing but stickers. Next to the page with the beequips, where the price is wider than in your offers."""
+    """Nothing but stickers. Next to the page with the beequips, where the price is wider than in your listings."""
 
     PART = Rows.MOST
 
@@ -321,12 +321,13 @@ class Listings(QWidget):
     """The rows, with above them the tabs for what people want to sell and to buy, and the button to add your own. Of one item there is
     also a graph of what it sold for."""
 
+    KINDS = "Want to sell", "Want to buy"
     HEAD, TABS = 48, 330  # how high the part above the rows is, and how wide the tabs are when there is room
     GRAPH = 0.27, 118, 200  # how high the graph is, as a part of all this, and at least and at most
 
     def __init__(self, rows: type[Rows]) -> None:
         super().__init__()
-        self.kinds, self.grid = Choices(["Want to sell", "Want to buy"], 18, 36), Grid(rows, choosing=True)
+        self.kinds, self.grid = Choices(list(self.KINDS), 18, 36), Grid(rows, choosing=True)
         self.add, self.graph = Button("New offer", "green", "plus"), PriceGraph()
         for one in (self.kinds, self.add, self.graph, self.grid):
             one.setParent(self)
@@ -596,7 +597,7 @@ class _Only(Inside):
         self._listings.setGeometry(self.rect())
 
 
-class YourOffers(Covered):
+class YourListings(Covered):
     """Your own listings: what you sell, or what you want to buy."""
 
     asked = Signal(str, object)  # you clicked this on a listing
@@ -604,7 +605,7 @@ class YourOffers(Covered):
 
     def __init__(self, stall: Stall, fill: str) -> None:
         self.stall, self.listings = stall, Listings(Rows)
-        super().__init__("Search in your offers", self.listings.grid, fill, _Only(self.listings))
+        super().__init__("Search in your listings", self.listings.grid, fill, _Only(self.listings))
         self.listings.kinds.changed.connect(lambda _: self.refresh())
         self.grid.pressed.connect(lambda row, part: self.asked.emit(part, row.offer))
         self.listings.add.clicked.connect(lambda: self.added.emit(None, self.listings.buying))
@@ -616,6 +617,11 @@ class YourOffers(Covered):
         """Go to where this one of yours is."""
         self.search.entry.clear()  # with what you searched before, you may not see it
         self.listings.kinds.go(int(buying))
+
+    def refreshed(self) -> None:
+        """Behind both tabs is how many of them you have, whatever you search for. But not as long as it can't know that."""
+        known, buying = self.stall.me and not self.stall.words, [one.buying for one in self.stall.yours]
+        self.listings.kinds.rename([f"{name} ({buying.count(bool(kind))})" if known else name for kind, name in enumerate(Listings.KINDS)])
 
     @property
     def NOTHING(self) -> str:

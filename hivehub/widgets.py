@@ -257,6 +257,13 @@ class Choices(QWidget):
             self.update()
             self.changed.emit(number)
 
+    def rename(self, names: list[str]) -> None:
+        """Other names for the same ones."""
+        if names != self.names:
+            self.names = names
+            self.setAccessibleName(", ".join(names))
+            self.update()
+
     def place(self, number: int) -> QRectF:
         """Where a tab is, with the lines around it."""
         each = (self.width() - LINE) / len(self.names)

@@ -29,6 +29,16 @@ def full(n: int) -> str:
     return f"{n:,}"
 
 
+def short(n: int) -> str:
+    """Three digits, like the game does it: 1.90T, 28.7M and 120M. Below 10,000 it's the whole number."""
+    if n < 10_000:
+        return full(n)
+    n = round(float(f"{n:.2e}"))  # so that 999,900 is 1.00M, and not 1000K
+    power = min((len(str(n)) - 1) // 3, len(_NAMES) - 1)
+    part = n / 1000**power
+    return f"{part:,.{max(0, 3 - len(str(int(part))))}f}{_NAMES[power]}"
+
+
 def on_side(steps: list[float]) -> list[str]:
     """How to write round numbers, all in the same way: 156.8B, 157.0B and 157.2B."""
     power = min(int(math.log10(steps[-1]) // 3), len(_NAMES) - 1) if steps[-1] >= 10_000 else 0

@@ -18,6 +18,7 @@ from hivehub import beequips, cards, cloud, draw, honey_tab, listings, market, p
 from hivehub.facts import BEEQUIPS, stars_in
 from hivehub.market import Offer, Part
 from hivehub.mine import Having, beequips_of
+from hivehub.widgets import wide_of
 
 REAL = {name: getattr(cloud, name) for name in ("look", "sell", "take_out", "list_again", "prices")}  # because the windows of the other tests don't have those
 SCARF = {
@@ -254,6 +255,7 @@ def test_what_is_in_the_market(cloudflare, turn_on):
     page = show(window, 3, 1)
     assert names(page) == [] and rows(page).words == "Click a beequip to see its listings." and [group.name for _, group in page.grid.bars] == ["Non-event", "Beesmas"]
     page = show(window, 3, 2)
+    assert window.shop.section.tabs.names == ["Stickers", "Beequips", "Your listings"]
     assert names(page) == [] and page.grid.words == "Log in to sell and buy stickers and beequips."
     assert page.listings.kinds.names == ["Want to sell", "Want to buy"] and [group.name for _, group in page.grid.bars] == ["Beequips", "Stickers"]
     window.grab()
@@ -401,7 +403,7 @@ def test_every_price_and_size(cloudflare, turn_on):
 
 
 def test_a_sticker_is_a_beequip_without_the_middle(cloudflare, turn_on):
-    """In your offers they are below each other. The picture, the price and the buttons are as big on both, and of the stickers there
+    """In your listings they are below each other. The picture, the price and the buttons are as big on both, and of the stickers there
     are more next to each other. Those fill the whole row."""
     cloudflare.offers = [offer(i, "Warm Scarf", 9, about=ON_SCARF, seller="4815") for i in (1, 2)] + [offer(i, "Moai", 9, seller="4815") for i in range(3, 14)]
     window = turn_on()
@@ -975,12 +977,13 @@ def test_what_a_beequip_needs_to_have(cloudflare, turn_on):
 
 
 def shown(page):
-    """What is in your offers: the names of the groups, and the numbers of the listings in them."""
+    """What is in your listings: the names of the groups, and the numbers of the listings in them."""
     return [(group.name, [row.offer.number for row in group.items]) for _, group in page.grid.bars]
 
 
-def test_your_offers(cloudflare, turn_on):
-    """What you sell and what you want to buy are apart, with the same two buttons as on the other pages."""
+def test_your_listings(cloudflare, turn_on):
+    """What you sell and what you want to buy are apart, with the same two buttons as on the other pages. Only here those also say how many
+    there are, whatever you search for."""
     yours = dict(seller="4815", name="Zoë")
     cloudflare.offers = [
         offer(1, "Moai", 4, **yours), offer(2, "Warm Scarf", 9, about=ON_SCARF, **yours), offer(3, "Moai", 1), offer(4, "Saturn", 1, buying=True, **yours),
@@ -991,13 +994,15 @@ def test_your_offers(cloudflare, turn_on):
     collect(window, SPICY, SCARF, MANY)
     page = show(window, 3, 2)
     kinds, entry = page.listings.kinds, page.search.entry
-    assert kinds.isVisible() and shown(page) == [("Beequips", [2]), ("Stickers", [1])]
+    many = lambda: [int(re.fullmatch(rf"{name} \((\d+)\)", text)[1]) for name, text in zip(("Want to sell", "Want to buy"), kinds.names)]
+    assert kinds.isVisible() and shown(page) == [("Beequips", [2]), ("Stickers", [1])] and many() == [2, 2]
+    assert kinds.accessibleName() == "Want to sell (2), Want to buy (2)" and window.shop.pages[0].listings.kinds.names == ["Want to sell", "Want to buy"]
     QTest.mouseClick(kinds, Qt.MouseButton.LeftButton, pos=kinds.place(1).center().toPoint())
     assert shown(page) == [("Beequips", [5]), ("Stickers", [4])]
     entry.setText("saturn")
     assert shown(page) == [("Beequips", []), ("Stickers", [4])]
     kinds.go(0)
-    assert shown(page) == [("Beequips", []), ("Stickers", [])] and page.grid.words == "Nothing found for \u201csaturn\u201d."
+    assert shown(page) == [("Beequips", []), ("Stickers", [])] and page.grid.words == "Nothing found for \u201csaturn\u201d." and many() == [2, 2]
     window.grab()
 
     kinds.go(1)
@@ -1009,16 +1014,39 @@ def test_your_offers(cloudflare, turn_on):
     click(form.card, "+signs")
     click(form.card, "sell")
     assert entry.text() == "" and kinds.now == 0 and shown(page) == [("Beequips", [2]), ("Stickers", [101, 1])]  # so that you see it
+    assert many() == [3, 2]
     cloudflare.offers, cloudflare.version = cloudflare.offers[1:], 9
     window.shop.look(newest=True)
     settle()
     for number in (1, 2):
         press(page.grid, number, "out")
     assert shown(page) == [("Beequips", []), ("Stickers", [])] and page.grid.words == "You don't sell anything now."
+    left = many()
     kinds.go(1)
     for number in (4, 5):
         press(page.grid, number, "out")
-    assert page.grid.words == "You don't want to buy anything now."
+    assert page.grid.words == "You don't want to buy anything now." and left == [0, 2] and many() == [0, 0]
+    window._on_left(window.account.person)
+    window.account.put(None)
+    window._save_account()
+    assert kinds.names == ["Want to sell", "Want to buy"]  # without you there is nothing to count
+
+
+def test_how_many_listings_you_have(cloudflare, turn_on):
+    """As long as it never could reach the Market, nobody knows that."""
+    cloudflare.odd = 500, b"no"
+    window = turn_on()
+    log_in(window)
+    page = show(window, 3, 2)
+    assert window.shop.stall.words and page.listings.kinds.names == ["Want to sell", "Want to buy"]
+    cloudflare.odd = None
+    yours = dict(seller="4815", name="Zo\u00eb")
+    cloudflare.offers = [offer(1, "Moai", 4, **yours), offer(2, "Red X", 1), offer(3, "Kazoo", 2, buying=True), *(offer(4 + i, "Saturn", 1 + i, **yours) for i in range(57))]
+    window.shop.look(newest=True)
+    settle()
+    assert page.listings.kinds.names == ["Want to sell (58)", "Want to buy (0)"]
+    room = page.listings.kinds.place(0).width() - 20
+    assert max(wide_of(f"{name} (60)", 18) for name in listings.Listings.KINDS) < room  # that is the most, and its letters don't get smaller
 
 
 def test_a_price_stays_for_a_while(cloudflare, turn_on, monkeypatch):
@@ -1190,7 +1218,7 @@ def test_who_is_not_logged_in(cloudflare, turn_on):
 
 
 @pytest.mark.parametrize("no, words", [
-    ((409, "gone"), "You don't have that anymore"), ((409, "too many"), "You have 60 offers already"), ((409, "unknown"), "This beequip can't be sold yet"),
+    ((409, "gone"), "You don't have that anymore"), ((409, "too many"), "You have 60 listings already"), ((409, "unknown"), "This beequip can't be sold yet"),
     ((409, "too soon"), "You can't change it yet"), ((429, "too often"), "That goes too fast"), ((500, "something went wrong"), "The Market can't be reached now"), ((400, "this is not an offer"), "The Market can't be reached now"),
 ])  # fmt: skip
 def test_cloudflare_says_no(cloudflare, turn_on, no, words):

@@ -8,7 +8,7 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from . import theme
 from .cards import BeeCard, BeequipCard, Card
 from .draw import as_list
-from .facts import BEEQUIPS, BEES, MUTATIONS, changed, known_mutation
+from .facts import BEEQUIPS, BEES, HIGHEST, MUTATIONS, changed, known_mutation
 from .hive import Hive
 from .pickers import BeePicker, BeequipPicker, MutationPicker
 
@@ -116,8 +116,9 @@ class Side(QWidget):
         self.refresh()
 
     def _arrange(self, shown: list[Card]) -> None:
-        """The cards start right below the buttons in the corner, and below them is at least as much room as above them. The
-        beequip is next to the bee, at the same height. Only in a window that is too narrow for that it's below the bee."""
+        """The cards start right below the buttons in the corner, and below them is at least as much room as above them. That is where the
+        level of the hive is. The beequip is next to the bee, at the same height. Only in a window that is too narrow for that it's below
+        the bee."""
         if not shown:
             return
         top = self.above + BELOW
@@ -185,7 +186,7 @@ class Side(QWidget):
 
     def _on_level(self, _, text: str) -> None:
         if text.isdigit():
-            self._level = min(25, max(1, int(text)))
+            self._level = min(HIGHEST, max(1, int(text)))
             self._change(Level=self._level)
 
     def _on_beequip(self, part: str) -> None:

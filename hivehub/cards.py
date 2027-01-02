@@ -15,11 +15,12 @@ from PySide6.QtWidgets import QLineEdit, QScrollBar, QWidget
 
 from .draw import as_list, combo_box, draw_star, draw_tag, lines_of, paper, picture, put_picture, round_pen, write
 from .facts import BEEQUIPS, Bonus, changed, kinds_of_bees, known_mutation, part_of
-from .theme import BOX, EDGE, INK, MENU, OLIVE, OLIVE_OVER, YELLOW, game_font
+from .theme import BOX, EDGE, FAINT, INK, MENU, OLIVE, OLIVE_OVER, YELLOW, game_font
 from .widgets import Button, Glide, wide_of
 
 BEHIND = "#75808C", "#8B98A0"  # what is behind a picture, from the top to the bottom
 RED, RED_OVER, DARK_RED = Button.LOOKS["red"][:3]  # the X in the corner, and every other button that takes something away
+STOPPED = "#D9DBD0"  # a button for a lower or higher amount, when it can't be any lower or higher
 
 
 def blend(box: QRectF, *colours: str, down: bool = False) -> QLinearGradient:
@@ -116,14 +117,15 @@ class Card(QWidget):
         self._spots.append((name, shape))
         return bool(name) and self._mouse is not None and self._part_at(self._mouse) == name
 
-    def stepper(self, p: QPainter, box: QRectF, name: str, text: str, typing: bool = True) -> None:
-        """A value with a button on both sides to make it lower or higher. A click on the value itself also works."""
+    def stepper(self, p: QPainter, box: QRectF, name: str, text: str, typing: bool = True, works: str = "-+") -> None:
+        """A value with a button on both sides to make it lower or higher. A click on the value itself also works. A button that isn't in
+        `works` doesn't do anything now, so that one is gray."""
         wide = 36
         for sign, x in (("-", box.left()), ("+", box.right() - wide)):
             button = QRectF(x, box.y(), wide, box.height())
-            on = self.spot(p, f"{sign}{name}", button)
-            framed(p, button, EDGE, "#FFF3A8" if on else YELLOW)
-            write(p, "\u2212" if sign == "-" else "+", button.center().x(), button.center().y(), 32, INK, "bold")
+            on = self.spot(p, f"{sign}{name}" if sign in works else "", button)
+            framed(p, button, EDGE, "#FFF3A8" if on else YELLOW if sign in works else STOPPED)
+            write(p, "\u2212" if sign == "-" else "+", button.center().x(), button.center().y(), 32, INK if sign in works else FAINT, "bold")
         middle = box.adjusted(wide - 3, 0, 3 - wide, 0)
         on = self.spot(p, f"{'type:' if typing else ''}{name}", middle)
         framed(p, middle, "#706847", OLIVE_OVER if on else OLIVE)

@@ -4,11 +4,12 @@ Shows your hive of Bee Swarm Simulator. **Inspect hive** plays a macro in the ga
 bond, beequip and hive combo. After that it reads your stickers, and the beequips that no bee wears. A click on a bee
 shows its card, with its hive bonus, bond and abilities. You can also change it: click a slot, or the tab Edit on the card
 of a bee. **Undo** takes back the last 20 things that you changed, one by one. **Clear** empties the hive, and **Load hive**
-shows your own hive again. Collectables has all hive combos, stickers and beequips of the game, with a check on the stickers
-in your Sticker Stack. User has all your own beequips and your Sticker Book, and Market what everybody wants to sell and to buy.
-Character > Honey shows your total honey over time, and Character > Equipment the buffs that stay, your vouchers, what you wear, your
-badges and all of your Character Stats. With **Log in** it knows who you are on Roblox. Then what you collected is also on your other
-computers, and you can sell it. User > Account shows your avatar and everything that you sold and bought.
+shows your own hive again. At the bottom right is [the level of the hive](#the-level-of-the-hive), with how much honey a higher one
+costs. Collectables has all hive combos, stickers and beequips of the game, with a check on the stickers in your Sticker Stack. User has
+all your own beequips and your Sticker Book, and Market what everybody wants to sell and to buy. Character > Honey shows your total honey
+over time, and Character > Equipment the buffs that stay, your vouchers, what you wear, your badges and all of your Character Stats. With
+**Log in** it knows who you are on Roblox. Then what you collected is also on your other computers, and you can sell it. User > Account
+shows your avatar and everything that you sold and bought.
 
 [Download the newest version](https://github.com/bartm6/HiveHub/releases/latest/download/HiveHub.zip),
 open the zip and start HiveHub.exe. After that it finds new versions by itself.
@@ -81,9 +82,9 @@ Everybody can look in the Market. At the left is every sticker or beequip, and a
 a card then, where you choose how many stars it needs to have, which bonuses, and how much of those at least. It starts with the
 lowest that every one has, and you only see the listings that are at least that good. With the red X you go back. You can also
 search for a player, and then you see everything of that one. There are two kinds: **Want to sell** and **Want to buy**, and those are
-apart in Your offers too. Above the listings of one item is a graph of its completed trades, in Star Signs. When somebody paid with
-other items, those count for what they are worth: that comes from the trades where they were sold themselves. As long as something in a
-price was never sold, that trade isn't in the graph yet.
+apart in Your listings too, with the number of them that you have. Above the listings of one item is a graph of its completed trades, in
+Star Signs. When somebody paid with other items, those count for what they are worth: that comes from the trades where they were sold
+themselves. As long as something in a price was never sold, that trade isn't in the graph yet.
 
 To put something there, log in and click **New offer**. First you choose whether you want to sell or to buy, then what, and then
 the price. For your own things you can also click **Sell** on their card in the tab User. A price is a number of Star Signs, up to
@@ -236,6 +237,7 @@ when something went wrong. Mistakes are at Workers & Pages > hivehub > Logs.
 | hivehub/safe.py | Locks the key of your account, so that only you can use it |
 | hivehub/hive.py | Draws the hive and its combos |
 | hivehub/side.py | What is next to the hive: a card, or a list to choose from |
+| hivehub/level.py | Below that: the level of the hive, and how much honey a higher one costs |
 | hivehub/cards.py | The card of a bee, with its bond and abilities, and of the beequip that it wears |
 | hivehub/pickers.py | The lists of bees, mutations and beequips |
 | hivehub/combos.py | Collectables > Hive combos: how a card of a combo looks |
@@ -393,6 +395,22 @@ The pictures are png files with the name that is on the page. When there is none
 
 For other files, such as webp, `python build/make_pictures.py <folder>` makes them as big as they have to be. In that folder are the
 folders equipment, badges and buffs, with files that already have the right name. The vouchers use their pictures of the Sticker Book.
+
+
+## The level of the hive
+
+The level of a hive is the average of all its bees. At the bottom right of the tab Hive is how much honey it costs to get that to the next
+whole number, and with the + you see it for a higher one. This is how hivehub/level.py counts that:
+
+- Every bee has the bond that Inspect hive found. When you put a bee in the hive yourself or change its level, it starts at the beginning
+  of that level.
+- Every treat goes to the bee that needs the least for its next level, because that is the cheapest way.
+- A treat costs 10,000 honey and gives 10 bond. Only the first hundred that you ever buy are cheaper.
+- **Bond From Treats** makes that more bond. It's 100%, and a gifted Puppy Bee, some beequips and an amulet add something to it. So when you
+  take that bee out of the hive, you see what that costs. When your Character Stats say that it's more, it's what those say.
+
+How much bond a bee needs for every level is in facts.py. That comes from the
+[Bee Swarm Simulator Wiki](https://bee-swarm-simulator.fandom.com/wiki/Bond) (CC BY-SA).
 
 
 ## The macro

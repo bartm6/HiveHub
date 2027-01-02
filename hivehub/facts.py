@@ -410,22 +410,34 @@ def without_gaps(values: dict, before: dict) -> dict:
     return values | {"OnlyFor": list(known.bees) if known else [bee for bee in bees if isinstance(bee, str) and bee != "?"]}
 
 
+# How much bond a bee needs from level 1 to 2, from 2 to 3, and so on. From https://bee-swarm-simulator.fandom.com/wiki/Bond.
+BOND = (
+    10, 40, 200, 750, 4_000, 15_000, 60_000, 270_000, 450_000, 1_200_000, 2_000_000, 4_000_000, 7_000_000, 15_000_000, 120_000_000, 450_000_000,
+    1_900_000_000, 7_500_000_000, 15_000_000_000, 475_000_000_000, 4_500_000_000_000, 95_000_000_000_000, 900_000_000_000_000,
+    9_000_000_000_000_000,
+)  # fmt: skip
+HIGHEST = len(BOND) + 1  # level of a bee
 _HAVE_AND_NEED = re.compile(r"(\d[\d.,]*) ?([KMBTQ]?)(?: ?/ ?| )(\d[\d.,]*) ?([KMBTQ]?)(?![A-Za-z])")
 
 
-def _how_much(number: str, size: str) -> float:
+def _how_much(number: str, size: str) -> int:
     """"1.49" with an "M" is 1490000."""
-    return float(number.replace(",", "")) * 1000 ** " KMBTQ".index(size or " ")
+    return round(float(number.replace(",", "")) * 1000 ** " KMBTQ".index(size or " "))
+
+
+def have_and_need(text: str) -> tuple[int, int] | None:
+    """What a bar says: "39.8M / 120M" gives 39800000 and 120000000. None when it doesn't say that."""
+    found = _HAVE_AND_NEED.search(text)
+    try:
+        return _how_much(*found.groups()[:2]), _how_much(*found.groups()[2:])
+    except (AttributeError, ValueError):
+        return None
 
 
 def part_of(text: str) -> float | None:
     """How full a bar is: "39.8M / 120M" gives 0.33. None when it doesn't say that."""
-    found = _HAVE_AND_NEED.search(text)
-    try:
-        have, need = _how_much(*found.groups()[:2]), _how_much(*found.groups()[2:])
-        return min(1.0, have / need)
-    except (AttributeError, ValueError, ZeroDivisionError):
-        return None
+    found = have_and_need(text)
+    return min(1.0, found[0] / found[1]) if found and found[1] else None
 
 
 # ---------------------------------------------------------- hive combos
