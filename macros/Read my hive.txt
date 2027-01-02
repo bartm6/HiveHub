@@ -1751,15 +1751,16 @@ def case_beequips():
 
 # ---------- your badges
 
-# Without the check at Grid View, the Badge Menu says everything about every badge. So when there is one, this takes it away, and puts it
-# back in the end. It only clicks there when it can read those words beside it, and never on anything else in that menu.
+# Without the check at Grid View, the Badge Menu says which badges you have. So when there is one, this takes it away, and puts it back in
+# the end. It only clicks there when it can read those words beside it, and never on anything else in that menu. Only the name and your
+# rank come from there, and how much of the bar is green. What a badge gives is the same for everybody, so HiveHub knows that already.
 
 cream = [255, 244, 223]  # behind what it says about a badge
-lime = [110, 255, 96]  # behind what you have of it
+lime = [110, 255, 96]  # behind your rank, and how far you are with the next one
+to_go = [244, 108, 85]  # the rest of that bar
 badge_rows = [86 * s, cream, 228 * s]  # for see_through. A badge is 107 high, and the next one starts 114 below it. This is right before
 # its texts, so when something is in front of those, that badge isn't completely there
-badges = []  # [how far it is from the top of the menu, name, rank, what it gives, how much of that, how far you are, that from 0 to 1, and
-# whether it's sure about all of it]
+badges = []  # [how far it is from the top of the menu, name, rank, how far you are with the next one from 0 to 1, whether it's sure]
 ranks = ["Junior", "Cadet", "Hotshot", "Ace", "Master", "Grandmaster"]  # the first one is for who doesn't have it yet
 badges_told = None  # "110 / 130 Badges" at the top of the menu is [110, 130]. Every badge has 5 ranks, and that counts all that you have
 badges_seen = False  # whether it went through all of the menu
@@ -1808,63 +1809,28 @@ def open_badges():
         close_side_panel()
     return False
 
-def goal(text):
-    # the same text as the game writes it: "1,263 / 5,000 Quests". At the right of it is a ticket, and "x40" on that doesn't count
-    found = match("^(.*?[A-Za-z0-9!)])[^A-Za-z0-9!)]*x ?[0-9]+$", text)
-    text = found[0] if found else text
-    found = match("^([0-9.,:]+[A-Z]?)[^0-9.,:A-Za-z]{1,4}([0-9.,:]+[A-Z]?)(?: ?([A-Z][a-z].*))?$", text)
-    return f"{spelled(found[0])} / {spelled(found[1])} {spelled(found[2] or '')}".strip() if found else spelled(text)
-
-def how_far(p, lines, done):
-    # How far you are with a badge, from the lines on its bar. When that was found in two pieces, it reads it once more in one piece.
-    # `done` is how much of the bar is green, so that shows whether a number in it was misread. Gives [that text, whether it's sure].
-    pieces = [l for l in lines if l.x < 245 * s]
-    if not pieces:
-        return ["", False]
-    left, top = min(l.x for l in pieces), min(l.y for l in pieces)
-    whole = part(p, left, top, max(l.x + l.w for l in pieces) - left, max(l.y + l.h for l in pieces) - top)
-    best = ""
-    for tries in range(3):
-        if tries == 0:
-            text = pieces[0].text if len(pieces) == 1 else line(whole, sure=True)
-        elif tries == 1:
-            text = line(whole)
-        else:
-            text = " ".join(l.text for l in sorted(pieces, key=lambda l: l.x))
-        best = best or goal(text)
-        full = how_full(goal(text))
-        if done > 0.99 or full is not None and abs(full - done) < 0.06:
-            return [goal(text) or best, True]
-    return [best, False]
-
 def badges_on(p, far):
     global badges
-    # What a picture of that menu says about the badges that are completely on it. In a badge there are four lines: its name and your
-    # rank, what it gives, how much of that at every rank, and how far you are. Your rank is also how many of those are green. When that
-    # isn't the same, something was in front of it, and then it can be better on the next picture.
-    tops = [top for top, high in rows_in(p, badge_rows) if abs(high - 107 * s) < 4 * s]
-    tops = [top for top in tops if not any(abs(top + far - one[0]) < 20 * s and one[7] for one in badges)]
-    if not tops:
-        return
-    lines = read(part(p, 84 * s, tops[0], 216 * s, tops[-1] + 107 * s - tops[0]))
-    for top in tops:
-        here = [[l.x, (l.y + l.h / 2 - top) / s, l.text] for l in lines if 0 < l.y + l.h / 2 - top < 107 * s]
-        name = [text for x, y, text in sorted(here) if y < 29 and text not in ranks and match("[A-Za-z]{3}", text)]
-        says_rank = [ranks.index(text) for x, y, text in here if y < 29 and text in ranks]
-        gives = [text.split(":")[-1] for x, y, text in here if has("Badge Bonus", text)]
-        bar = [l for l in lines if 75 * s < l.y + l.h / 2 - top < 107 * s]
-        rank, amount = 0, ""
+    # What a picture of that menu says about the badges that are completely on it. At the top of a badge is its name, and then your rank.
+    # Your rank is also how many of the five boxes below that are green, and all of its bar is green or red. When one of those isn't
+    # right, something was in front of it, and then it can be better on the next picture.
+    for top, high in rows_in(p, badge_rows):
+        if abs(high - 107 * s) > 4 * s or any(abs(top + far - one[0]) < 20 * s and one[4] for one in badges):
+            continue
+        text = line(part(p, 84 * s, top + 3 * s, 216 * s, 30 * s))
+        name, word = match(f"^(.*?) ?({'|'.join(ranks)})$", text) or [text, ""]
+        rank = 0
         for i in range(5):
-            box = part(p, (91 + 41 * i) * s, top + 50 * s, 37 * s, 17 * s)
-            if share(box, lime) > 0.25:
-                rank, amount = i + 1, line(box, sure=True) or line(box)
-        done = share(part(p, 94 * s, top + 73.5 * s, 196 * s, 1), lime, 40)
-        told_goal, sure = how_far(p, bar, done)
-        sure = sure and gives != [] and says_rank == [rank]
-        if name:
-            about = [spelled(tidy(gives[0])) if gives else "", amount, told_goal, round(done, 3), sure]
+            if share(part(p, (91 + 41 * i) * s, top + 50 * s, 37 * s, 17 * s), lime) > 0.25:
+                rank = i + 1
+        bar = part(p, 89 * s, top + 75.5 * s, 205 * s, 1)
+        green, red = share(bar, lime, 40), share(bar, to_go, 40)
+        sure = word == ranks[rank] and green + red > 0.95
+        if word and not rank:
+            rank = ranks.index(word)
+        if match("[A-Za-z]{3}", name):
             others = [one for one in badges if abs(top + far - one[0]) > 20 * s]
-            badges = others + [[top + far, spelled(tidy(name[0])), rank or max(says_rank or [0])] + about]
+            badges = others + [[top + far, spelled(tidy(name)), rank, round(green / max(0.01, green + red), 3), sure]]
 
 def last_badge(p, far):
     # whether the last one is on this picture. The first one starts 81.7 below the top of the menu
@@ -1878,7 +1844,7 @@ def badges_complete():
     return badges_seen and as_told and far[0] < 270 * s and all(after - before < 120 * s for before, after in zip(far, far[1:]))
 
 def sure_badges():
-    return len([one for one in badges if one[7]])
+    return len([one for one in badges if one[4]])
 
 def right_ranks():
     # whether all your ranks together are as many as the game says
@@ -1886,7 +1852,7 @@ def right_ranks():
 
 def show_badges():
     if badges:
-        add(Badges=[one[1:7] for one in sorted(badges)])
+        add(Badges=[one[1:4] for one in sorted(badges)])
 
 def collect_badges(second=False):
     # Goes through the whole Badge Menu. Reading it happens while the macro goes on.

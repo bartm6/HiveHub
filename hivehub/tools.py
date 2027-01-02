@@ -353,10 +353,6 @@ class Tools:
         """The hive combos that bees make: {(column, row): "Riley"} gives [[name, places], ...]. For when the name can't be read."""
         return [[combo.name, places] for combo, places in facts.combos_in(bees)]
 
-    def how_full(self, text: str) -> float | None:
-        """How much "1,263 / 5,000 Quests" is, from 0 to 1. None when it doesn't say that."""
-        return facts.part_of(text)
-
     def spelled(self, text: str) -> str:
         """The text like the game writes it, for when a letter was misread or a space got lost."""
         return facts.spelled(text)

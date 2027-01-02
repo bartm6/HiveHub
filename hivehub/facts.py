@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from difflib import get_close_matches
 from functools import lru_cache
 from pathlib import Path
-from typing import Iterable
+from typing import Iterable, NamedTuple
 
 # How rare a bee is, with the colour that it gives a cell of the hive.
 RARITIES = {
@@ -410,17 +410,16 @@ def without_gaps(values: dict, before: dict) -> dict:
     return values | {"OnlyFor": list(known.bees) if known else [bee for bee in bees if isinstance(bee, str) and bee != "?"]}
 
 
-_HAVE_AND_NEED = re.compile(r"(\d[\d.,:]*) ?([KMBTQ]?)(?: ?/ ?| )(\d[\d.,:]*) ?([KMBTQ]?)(?![A-Za-z])")
+_HAVE_AND_NEED = re.compile(r"(\d[\d.,]*) ?([KMBTQ]?)(?: ?/ ?| )(\d[\d.,]*) ?([KMBTQ]?)(?![A-Za-z])")
 
 
 def _how_much(number: str, size: str) -> float:
-    """"1.49" with an "M" is 1490000, and a time such as "27:19:56" is in seconds."""
-    parts = [float(part.replace(",", "") or 0) for part in number.split(":")]
-    return sum(part * 60**i for i, part in enumerate(reversed(parts))) * 1000 ** " KMBTQ".index(size or " ")
+    """"1.49" with an "M" is 1490000."""
+    return float(number.replace(",", "")) * 1000 ** " KMBTQ".index(size or " ")
 
 
 def part_of(text: str) -> float | None:
-    """How full a bar is: "39.8M / 120M" gives 0.33, and "1,263 / 5,000 Quests" 0.25. None when it doesn't say that."""
+    """How full a bar is: "39.8M / 120M" gives 0.33. None when it doesn't say that."""
     found = _HAVE_AND_NEED.search(text)
     try:
         have, need = _how_much(*found.groups()[:2]), _how_much(*found.groups()[2:])
@@ -508,6 +507,14 @@ def combos_in(bees: dict[tuple[int, int], str]) -> list[tuple[HiveCombo, dict[tu
 # ---------------------------------------------------------- what you wear, your badges and your stats
 
 
+class BadgeInfo(NamedTuple):
+    """What a badge gives to everybody. Both lists go from Cadet to Grandmaster."""
+
+    gives: str  # "Convert Rate"
+    amounts: tuple[str, ...]  # how much of that: "x1.3"
+    needs: tuple[str, ...]  # what you need for it: "1M Honey"
+
+
 @dataclass(frozen=True)
 class GearNames:
     """The names of all that is in the tab Equipment. All of them are in gear.json."""
@@ -516,9 +523,8 @@ class GearNames:
     worn: tuple[str, ...]
     amulets: tuple[str, ...]  # in the game there is a tier in front of it, such as "Silver Cog Amulet"
     tiers: tuple[str, ...]
-    badges: tuple[str, ...]
+    badges: dict[str, BadgeInfo]
     others: tuple[str, ...]  # what an item can give, but isn't one of the stats
-    goals: tuple[str, ...]  # what you need some of for the next rank of a badge
     stats: dict[str, tuple[str, ...]]  # the Character Stats, with the names above them
 
 
@@ -526,6 +532,8 @@ class GearNames:
 def gear_names() -> GearNames:
     known = json.loads(Path(__file__).with_name("gear.json").read_text(encoding="utf-8"))
     known["stats"] = {name: tuple(ones) for name, ones in known["stats"].items()}
+    for name, one in known["badges"].items():
+        known["badges"][name] = BadgeInfo(one["gives"], tuple(one["amounts"]), tuple(f"{need} {one['of']}".strip() for need in one["needs"]))
     return GearNames(**{name: tuple(one) if isinstance(one, list) else one for name, one in known.items()})
 
 
@@ -546,7 +554,7 @@ _GIVES = re.compile(r"([-+x]? ?\d[\d,.]*%?(?= |[A-Z][a-z]|$) *|[-+] *)?(.*)")  #
 def _spellings() -> tuple[dict[str, str], dict[str, str]]:
     """How the game writes its names and what something gives, and all the words in that."""
     known = gear_names()
-    names = [*known.buffs, *known.worn, *known.badges, *known.others, *known.goals, *(name for ones in known.stats.values() for name in ones)]
+    names = [*known.buffs, *known.worn, *known.badges, *known.others, *(name for ones in known.stats.values() for name in ones)]
     names += [*(f"{tier} {amulet}" for tier in known.tiers for amulet in known.amulets), *(one.name for one in stickers())]
     gives = [*(one.bonus for one in kinds_of_bees().values()), *(text for one in hive_combos() for text in one.does), *(one.boost for one in stickers())]
     gives += [bonus.what for one in BEEQUIPS.values() for bonus in one.bonuses if bonus.for_all]

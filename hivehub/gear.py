@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from .facts import gear_names, part_of
+from .facts import BadgeInfo, gear_names
 
 RANKS = "Junior", "Cadet", "Hotshot", "Ace", "Master", "Grandmaster"  # of a badge
 MOST = 250  # so many there are at most of anything, for when it comes from somewhere else
@@ -21,16 +21,33 @@ class Item(NamedTuple):
 
 
 class Badge(NamedTuple):
+    """Only the name and your rank come from your game. The rest is the same for everybody, and that is in gear.json."""
+
     name: str
     rank: int  # 0 when you don't have it yet, and 5 is the highest
-    gives: str  # "Convert Rate"
-    amount: str  # how much of that you get now: "x2.5"
-    goal: str  # how far you are: "1,263 / 5,000 Quests"
-    part: float  # the same from 0 to 1
+    part: float  # how far you are with the next one, from 0 to 1
 
     @property
     def done(self) -> bool:
         return self.rank == len(RANKS) - 1
+
+    @property
+    def _known(self) -> BadgeInfo:
+        return gear_names().badges.get(self.name, BadgeInfo("", ("",) * 5, ("",) * 5))
+
+    @property
+    def gives(self) -> str:
+        return self._known.gives
+
+    @property
+    def amount(self) -> str:
+        """How much of that you get now."""
+        return self._known.amounts[self.rank - 1] if self.rank else ""
+
+    @property
+    def goal(self) -> str:
+        """What it says on its bar: "25% of 5,000 Quests"."""
+        return "Complete!" if self.done else f"{self.part:.0%} of {self._known.needs[self.rank]}".removesuffix(" of ")
 
 
 class Stat(NamedTuple):
@@ -53,14 +70,12 @@ def _stats(all_: list) -> tuple[Stat, ...]:
 
 
 def _badges(all_: list) -> tuple[Badge, ...]:
+    """Before version 0.44 there was more in between: what the game says about it."""
     found = []
     for row in all_:
-        if isinstance(row, (list, tuple)) and len(row) == 6 and row[0] and isinstance(row[1], int) and isinstance(row[5], (int, float)):
-            name, _, gives, amount, goal, part = row
-            if _texts([name, gives, amount, goal], 4):
-                rank, exact = min(max(0, row[1]), len(RANKS) - 1), part_of(goal)
-                part = 1 if rank == len(RANKS) - 1 else min(1, max(0, part)) if exact is None else exact
-                found.append(Badge(name, rank, gives, amount, goal, round(part, 4)))
+        name = _texts(row[:1], 1) if isinstance(row, (list, tuple)) and len(row) > 2 else []
+        if name and isinstance(row[1], int) and isinstance(row[-1], (int, float)):
+            found.append(Badge(name[0], min(max(0, row[1]), len(RANKS) - 1), round(min(1, max(0, row[-1])), 4)))
     return tuple(found)
 
 

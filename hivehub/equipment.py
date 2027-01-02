@@ -1,13 +1,13 @@
 """The tab Equipment in Character: the buffs that stay and your vouchers, what you wear, your badges, and next to those your Character
 Stats. A click on something that you wear shows what it gives, in place of the stats.
 
-All of it comes from your game, see "your badges" and what comes after that in the macro. The pictures are in pictures/equipment,
-pictures/badges and pictures/buffs, with the name that the game gives it. Without one it shows the first letters of that name.
+All of it comes from your game, see "your badges" and what comes after that in the macro. Only what a badge gives and needs is the same for
+everybody, and that is in gear.json. The pictures are in pictures/equipment, pictures/badges and pictures/buffs, with the name that the
+game gives it. Without one it shows the first letters of that name.
 """
 from __future__ import annotations
 
 import math
-import re
 from difflib import get_close_matches
 from typing import NamedTuple
 
@@ -37,23 +37,21 @@ class Buff(NamedTuple):
     """A buff that stays, or a voucher."""
 
     name: str
-    amount: str  # "x31"
-    gives: str  # "Convert Rate"
-    have: bool = True
+    gives: str  # "Convert Rate". You don't see that, but you can search for it
+    amount: str = ""  # "x31", and nothing when you don't have it yet. A voucher has it in its name
     voucher: bool = False
 
     @classmethod
     def of(cls, name: str, many: int) -> Buff:
-        what = gear_names().buffs[name]
-        if name == "Tabby Love":
-            what = f"+{many:,}% {what}"  # every one of those is 1%
-        return cls(name, f"x{many:,}", what) if many else cls(name, "", "Not unlocked yet", have=False)
+        return cls(name, gear_names().buffs[name], f"x{many:,}" if many else "")
 
     @classmethod
     def ticket(cls, one: Item) -> Buff:
-        """The game says "x2 Bee Gather Pollen" about a voucher. Without that, its name says almost the same."""
-        amount, gives = re.match(r"([-+x]?\d[\d.,]*%? )?(.*)", ", ".join(one.gives) or one.name.removesuffix(" Voucher")).groups("")
-        return cls(one.name, amount.strip(), gives, voucher=True)
+        return cls(one.name, " ".join(one.gives), voucher=True)
+
+    @property
+    def have(self) -> bool:
+        return self.voucher or bool(self.amount)
 
     def picture(self) -> QPixmap | None:
         """The vouchers are in the Sticker Book too."""
@@ -151,12 +149,12 @@ class Things:
             _put_in(p, square, 5, found, square.width() * (0.88 if one.voucher else 1))
         else:
             write(p, _initials(one.name), square.center().x(), square.center().y(), 20, "white", room=square.width() - 8)
-        left = square.right() + 10
-        write(p, one.name, left, 18, 17.5, INK, side="left", room=wide - left - 10)
+        left, room = square.right() + 10, wide - square.right() - 20
+        write(p, one.name, left, high / 2 if one.voucher else 18, 17.5, INK, side="left", room=room)
         if one.amount:
             write(p, one.amount, left, high - 23, 27, "white", "bold", "left", edge=INK, thick=4)
-            left += wide_of(one.amount, 27, "bold") + 9
-        write(p, one.gives, left, high - 22, 14.5, theme.SOFT, side="left", room=wide - left - 10)
+        elif not one.have:
+            write(p, "Not unlocked yet", left, high - 22, 14.5, theme.SOFT, side="left", room=room)
 
     @staticmethod
     def _draw_badge(p: QPainter, one: Badge, wide: float, high: float) -> None:

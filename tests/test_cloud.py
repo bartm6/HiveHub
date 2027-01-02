@@ -21,7 +21,7 @@ RAGE = {"Column": 2, "Row": 9, "Bee": "Rage", "Level": 12, "Beequip": "", "Combo
 BOOK = {"Book": {"Moai": 2, "Red X": 1}, "Stack": {"Red X": True, "Saturn": True, "Moai": False}}
 WORN = {
     "Buffs": {"Polar Power": 316}, "Items": [["Demon Mask", "+25% Pollen"]], "Vouchers": [["x2 Bee Gather"]], "Stats": [["Convert Rate", "6938%"]],
-    "Badges": [["Quest", 4, "Capacity", "x2.0", "1,263 / 5,000 Quests", 0.2526]],
+    "Badges": [["Quest", 4, 0.2526]],
 }  # fmt: skip
 
 
