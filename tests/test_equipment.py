@@ -242,6 +242,10 @@ class Game(Pretend):
     def rank(i):
         return (5, 4, 2, 0)[i % 4]
 
+    def on_the_bar(self, i):
+        """As much as it's green."""
+        return f"Complete! (Total: {i + 1},000,000)" if self.rank(i) == 5 else f"{self.rank(i)},{i:03} / 5,000 Things"
+
     def draw_badges(self):
         high = self.HEAD + self.NEXT * len(self.names) + 20
         pixels, solid = np.full((high, 306, 3), (40, 120, 170), np.uint8), np.zeros(high, bool)
@@ -259,7 +263,7 @@ class Game(Pretend):
                 self.write(pixels, left + 10, top + 58, f"x{i}.{one}", 15)
             pixels[top + 72 : top + 102, 91 : 91 + 202] = TO_GO[::-1]
             pixels[top + 72 : top + 102, 91 : 91 + round(202 * rank / 5)] = LIME[::-1]
-            self.write(pixels, 100, top + 87, f"{rank},000 / 5,000 Things")
+            self.write(pixels, 100, top + 87, self.on_the_bar(i))
         return pixels, solid
 
     def menus_head(self):
@@ -352,7 +356,10 @@ class Game(Pretend):
         if picture.y < 100:
             return "View Hive" if picture.w > 100 else self.numbers.get(picture.x, "")
         found = [one.text for one in self.read(picture)]
-        return ("" if found and found[-1] in gear.RANKS[1::2] else " ").join(found)  # the space in front of your rank isn't always seen
+        text = ("" if found and found[-1] in gear.RANKS[1::2] else " ").join(found)  # the space in front of your rank isn't always seen
+        if "Things" in text and picture.w > 180:
+            text += " x40"  # there is a ticket behind it
+        return text[: picture.w // 6] if text.startswith("Complete") else text  # and that one is so long that it goes on there
 
     def buff(self, picture):
         return {0: "Science Enhancement", 38: "Tabby Love"}.get(picture.x, "") if self.now > self.back else ""
@@ -363,10 +370,15 @@ class Game(Pretend):
         return found, notes
 
 
+def seen(found, name):
+    """Without how much of its bar is green: that is only about right."""
+    return [[one[0], one[1], one[3]] for one in found[name]] if name == "Badges" else found[name]
+
+
 def right(game):
     """What it has to find."""
     return {
-        "Badges": [[name, game.rank(i)] for i, name in enumerate(game.names)],
+        "Badges": [[name, game.rank(i), game.on_the_bar(i)] for i, name in enumerate(game.names)],
         "Stats": [[name, game.value(name)] for name in game.stats],
         "Items": game.says[:5], "Vouchers": game.says[5:], "Buffs": {"Science Enhancement": 31, "Tabby Love": 1000}, "Problems": [],
     }  # fmt: skip
@@ -383,19 +395,19 @@ def test_all_of_your_equipment(more):
     game = Game(**more)
     found, notes = game.go()
     for name, wanted in right(game).items():
-        got = [one[:2] for one in found[name]] if name == "Badges" else found[name]
-        assert got == wanted, name
-    assert all(abs(one[2] - one[1] / 5) < 0.01 and len(one) == 3 for one in found["Badges"])
+        assert seen(found, name) == wanted, name
+    assert all(abs(one[2] - one[1] / 5) < 0.01 and len(one) == 4 for one in found["Badges"])
     assert set(game.clicks) <= {"badges", "settings", "check"} and game.grid == more.get("grid", False) and game.tab is None
     assert "check" in game.clicks or not game.grid
     assert "deaf" in more or len(game.clicks) == 4 + 2 * game.grid  # so nothing had to be done once more
 
 
-def test_only_the_name_and_the_rank_of_a_badge_are_read():
-    """The rest of what it says is the same for everybody."""
+def test_only_what_is_yours_is_read():
+    """What a badge gives is the same for everybody, so that isn't read at all."""
     game = Game(known_wheel=100)
     game.go("collect_badges()\neverything_read()")
-    assert set(game.has_read) == {"Grid View", f"{sum(map(game.rank, range(26)))} / 130 Badges", *game.names, *(gear.RANKS[game.rank(i)] for i in range(4))}
+    bars = [game.on_the_bar(i) for i in range(26)]
+    assert set(game.has_read) == {"Grid View", f"{sum(map(game.rank, range(26)))} / 130 Badges", *game.names, *(gear.RANKS[game.rank(i)] for i in range(4)), *bars}
 
 
 @pytest.mark.parametrize("breaks, clicks", [
@@ -406,7 +418,7 @@ def test_what_is_not_complete_is_done_once_more(breaks, clicks):
     game = Game(known_wheel=100)
     found, _ = game.go(f"look_at_equipment()\nsettings(False)\neverything_read()\n{breaks}\nproblems = equipment_problems()\nadd(Problems=problems)")
     for name, wanted in right(game).items():
-        assert ([one[:2] for one in found[name]] if name == "Badges" else found[name]) == wanted, name
+        assert seen(found, name) == wanted, name
     assert game.clicks.count("badges") == clicks and game.clicks.count("settings") == (4 if "stats" in breaks else 2)
 
 
@@ -428,7 +440,7 @@ def test_something_in_front_of_a_badge(covered):
     game = Game(known_wheel=100)
     game.covered = covered
     found, notes = game.go("collect_badges()\neverything_read()\nadd(First=sure_badges())\nadd(Problems=equipment_problems())")
-    assert [one[:2] for one in found["Badges"]] == right(game)["Badges"] and found["Problems"] == [] and found["First"] < 26
+    assert seen(found, "Badges") == right(game)["Badges"] and found["Problems"] == [] and found["First"] < 26
     assert all(abs(one[2] - one[1] / 5) < 0.01 for one in found["Badges"])
 
 
@@ -438,7 +450,7 @@ def test_how_many_ranks_you_have():
         game = Game(known_wheel=100, badges=24)
         game.texts = [says if text.endswith("/ 120 Badges") else text for text in game.texts]
         found, _ = game.go()
-        assert [one[:2] for one in found["Badges"]] == right(game)["Badges"] and found["Problems"] == problems, says
+        assert seen(found, "Badges") == right(game)["Badges"] and found["Problems"] == problems, says
 
 
 def test_badges_that_it_is_not_sure_about():
@@ -448,12 +460,30 @@ def test_badges_that_it_is_not_sure_about():
         game.read = lambda *about, lost=lost, read=game.read: [one for one in read(*about) if one.text != lost]
         found, notes = game.go()
         there = any(gear.RANKS[game.rank(i)] == lost for i in range(26))
-        assert game.clicks.count("badges") == 2 + 2 * there and [one[:2] for one in found["Badges"]] == right(game)["Badges"] and found["Problems"] == []
+        assert game.clicks.count("badges") == 2 + 2 * there and seen(found, "Badges") == right(game)["Badges"] and found["Problems"] == []
     game = Game(known_wheel=100)
     top = game.HEAD + game.NEXT * 4  # the green one of its ranks is in front of nothing, but its color is another one
     game.menus["badges"][0][top + 50 : top + 67][(game.menus["badges"][0][top + 50 : top + 67] == LIME[::-1]).all(axis=2)] = (178, 195, 204)
     found, notes = game.go()
     assert found["Badges"][4][:2] == [game.names[4], 5] and game.clicks.count("badges") == 4 and found["Problems"] == []  # then it's what the word says
+
+
+@pytest.mark.parametrize("which, looks, misread, says", [
+    (5, "first", "4,205 / 5,000 Things", "4,005 / 5,000 Things"), (5, "second", "", "4,005 / 5,000 Things"), (5, "both", "1,005 / 5,000 Things", ""), (5, "both", "4,0055,000 Things", ""),
+    (4, "first", "Complete! (Total: 8,000,000)", "Complete! (Total: 5,000,000)"), (4, "both", "Complete! (Total; 5,000,000)", "Complete! (Total; 5,000,000)"), (4, "both", "", ""),
+    (5, "both", "27:21:44 / 30:00:00", "27:21:44 / 30:00:00"),
+])  # fmt: skip
+def test_a_number_that_was_misread(which, looks, misread, says):
+    """How much of the bar is green shows that. Then it looks once more, and when that isn't better there is no number. Of a total and of a
+    time it doesn't know that, so there it's only what two looks agree about."""
+    game = Game(known_wheel=100)
+    real = game.on_the_bar(which)
+    wrong = lambda sure: looks == "both" or sure == (looks == "second")
+    game.line = lambda picture, sure=False, line=game.line: misread if (text := line(picture, sure)).startswith(real) and wrong(sure) else text
+    found, _ = game.go()
+    wanted = right(game)["Badges"]
+    wanted[which][2] = says
+    assert seen(found, "Badges") == wanted and found["Problems"] == [] and game.clicks.count("badges") == (2 if says else 4)
 
 
 @pytest.mark.parametrize("gone, question", [
@@ -481,7 +511,7 @@ def test_when_reading_takes_long(breaks):
     game.read = lambda *about: time.sleep(0.01) or read(*about)
     found, _ = game.go(f"look_at_equipment()\nsettings(False)\n{breaks}problems = equipment_problems()\nadd(Problems=problems)")
     for name, wanted in right(game).items():
-        assert ([one[:2] for one in found[name]] if name == "Badges" else found[name]) == wanted, name
+        assert seen(found, name) == wanted, name
     assert game.clicks.count("badges") == game.clicks.count("settings") == (4 if breaks else 2)
 
 
@@ -629,7 +659,7 @@ def test_the_rows_of_a_menu():
 
 FOUND = {
     "Buffs": {"Science Enhancement": 31, "Tabby Love": 1000}, "Items": WORN, "Vouchers": VOUCHERS,
-    "Badges": [["Quest", 4, 0.2526], ["Goo", 5, 1], ["Hive Combo", 0, 0.2]],
+    "Badges": [["Quest", 4, 0.2526, "1,263"], ["Goo", 5, 1, "1,086,441,526,271"], ["Hive Combo", 0, 0.2, "1"]],
     "Stats": [["Convert Rate", "6938%"], ["Something New", "4"], ["Movespeed", "33.35"], ["Something Else", "5"], ["Red Attack", "3"]],
 }  # fmt: skip
 
@@ -660,18 +690,34 @@ def test_something_odd_in_your_account(odd):
     got = Gear().with_(odd)
     assert not any(got) and Gear().with_(small(FOUND) | odd).things().keys() == got.things().keys()
     far = Gear().with_({"badges": [["Quest", 99, -5], ["x" * 999, -3, 7]], "items": [["x" * 999] * 3] * 999})
-    assert far.badges == (("Quest", 5, 0), ("x" * 200, 0, 1)) and len(far.items) == gear.MOST and len(far.items[0].name) == 200
+    assert far.badges == (("Quest", 5, 0, ""), ("x" * 200, 0, 1, "")) and len(far.items) == gear.MOST and len(far.items[0].name) == 200
 
 
 @pytest.mark.parametrize("name, rank, part, right", [
-    ("Honey", 5, 1, ("Convert Rate", "x2.5", "Complete!")), ("Playtime", 3, 0.928, ("Bee Movespeed", "+3%", "93% of 30 Days")), ("Hive Combo", 0, 0.2, ("Lob Pollen", "", "20% of 5 Hive Combos")),
+    ("Honey", 5, 1, ("Convert Rate", "x2.5", "Complete!")), ("Playtime", 3, 0.928, ("Bee Movespeed", "+3%", "93% of 30 Days")), ("Hive Combo", 0, 0.2, ("Lob Pollen", "", "20% of 5 Hive Combos Discovered")),
     ("Quest", 4, 0.252, ("Capacity", "x2.0", "25% of 5,000 Quests")), ("Mountain Top", 1, 0, ("Gifted Bee Pollen", "+1%", "0% of 10B Pollen")), ("Something New", 2, 0.5, ("", "", "50%")),
 ])  # fmt: skip
 def test_what_a_badge_gives(name, rank, part, right):
     """Your game says which one it is and your rank, and gear.json has the rest. So a new one is there too, but without that."""
-    for row in ([name, rank, part], [name, rank, "Something", "x9", "Something else", part]):  # the second one is how it was before version 0.44
+    for row in ([name, rank, part], [name, rank, part, ""], [name, rank, "Something", "x9", "", part]):  # as it was in version 0.44, and before that
         [one] = Gear().with_({"badges": [row]}).badges
-        assert (one.gives, one.amount, one.goal) == right and one == (name, rank, part)
+        assert (one.gives, one.amount, one.goal) == right and one == (name, rank, part, "")
+
+
+@pytest.mark.parametrize("name, rank, text, have, goal", [
+    ("Quest", 4, "1,267/ 5,000 Quests", "1,267", "1,267 / 5,000 Quests"), ("Battle", 4, "243.104 /500.000Batle Points", "243,104", "243,104 / 500,000 Battle Points"),
+    ("Ability", 4, "1.49M / 5M Ability Tokens", "1.49M", "1.49M / 5M Ability Tokens"), ("Sticker Stack", 2, "86 / 100Stickers in Stack", "86", "86 / 100 Stickers in Stack"),
+    ("Mountain Top", 2, "503B / 1T Pollen", "503B", "503B / 1T Pollen"), ("Honey", 5, "Complete! (Total: 19,386,665,410,435)", "19,386,665,410,435", "Complete! (Total: 19,386,665,410,435)"),
+    ("Goo", 5, "Complete! (Total: 14,689,536.528,545", "14,689,536,528,545", "Complete! (Total: 14,689,536,528,545)"),
+    ("Playtime", 3, "27:21:44 /30:00:00", "27:21:44 / 30:00:00", "27:21:44 / 30:00:00"), ("Quest", 4, "1,267 / 9,000 Quests", "1,267 / 9,000 Quests", "1,267 / 9,000 Quests"),
+    ("Something New", 2, "3 / 50 New Things", "3 / 50 New Things", "3 / 50 New Things"), ("Quest", 4, "Quests", "", "50% of 5,000 Quests"),
+    ("Quest", 5, "5,001 / 5,000 Quests", "5,001", "Complete! (Total: 5,001)"),
+])  # fmt: skip
+def test_how_far_you_are_with_a_badge(name, rank, text, have, goal):
+    """Only your own number is kept. All of it is there when the game says something else about what you need than gear.json does."""
+    for row in ([name, rank, 0.5, text], [name, rank, "Something", "x9", text, 0.5], [name, rank, 0.5, have]):  # also when it was saved like that
+        [one] = Gear().with_({"badges": [row]}).badges
+        assert (one.have, one.goal, one.part) == (have, goal, 0.5)
 
 
 def test_the_names_above_the_stats():

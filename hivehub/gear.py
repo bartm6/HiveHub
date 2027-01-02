@@ -5,9 +5,10 @@ It's saved, and kept in your account, in the same way as the macro gives it: lis
 """
 from __future__ import annotations
 
+import re
 from typing import NamedTuple
 
-from .facts import BadgeInfo, gear_names
+from .facts import BadgeInfo, gear_names, spelled
 
 RANKS = "Junior", "Cadet", "Hotshot", "Ace", "Master", "Grandmaster"  # of a badge
 MOST = 250  # so many there are at most of anything, for when it comes from somewhere else
@@ -21,11 +22,12 @@ class Item(NamedTuple):
 
 
 class Badge(NamedTuple):
-    """Only the name and your rank come from your game. The rest is the same for everybody, and that is in gear.json."""
+    """Only what is different for everybody comes from your game. The rest is in gear.json."""
 
     name: str
     rank: int  # 0 when you don't have it yet, and 5 is the highest
     part: float  # how far you are with the next one, from 0 to 1
+    have: str = ""  # the same as a number: "1,267", or nothing when that couldn't be read. See _have()
 
     @property
     def done(self) -> bool:
@@ -46,8 +48,13 @@ class Badge(NamedTuple):
 
     @property
     def goal(self) -> str:
-        """What it says on its bar: "25% of 5,000 Quests"."""
-        return "Complete!" if self.done else f"{self.part:.0%} of {self._known.needs[self.rank]}".removesuffix(" of ")
+        """What it says on its bar: "1,267 / 5,000 Quests", and without that number "25% of 5,000 Quests"."""
+        if self.done:
+            return f"Complete! (Total: {self.have})" if self.have else "Complete!"
+        need = self._known.needs[self.rank]
+        if not self.have:
+            return f"{self.part:.0%} of {need}".removesuffix(" of ")
+        return self.have if "/" in self.have else f"{self.have} / {need}"
 
 
 class Stat(NamedTuple):
@@ -69,13 +76,34 @@ def _stats(all_: list) -> tuple[Stat, ...]:
     return tuple(Stat(*one[:2]) for row in all_ if (one := _texts(row, 2)))
 
 
+# "1,267 / 5,000 Quests", and only a number in "Complete! (Total: 14,689,536)"
+_ON_THE_BAR = re.compile(r"(\d[\d.,:]*[A-Z]?)(?: ?/ ?(\d[\d.,:]*(?:[A-Z](?![a-z]))?) ?(.*))?")
+
+
+def _have(name: str, rank: int, text: str) -> str:
+    """Only what you have, from the text on the bar of a badge, because gear.json says what you need. When the game says something else about
+    that, it's all of the text. So that is also for a time, such as "27:21:44 / 30:00:00", and for a badge that isn't known yet."""
+    found = _ON_THE_BAR.search(text)
+    if not found:
+        return ""
+    have, need, thing = (spelled(one or "") for one in found.groups())
+    known, done = gear_names().badges.get(name), rank == len(RANKS) - 1
+    if done or not need or known and known.needs[rank].split()[0] == need:
+        return have
+    return f"{have} / {need} {thing}".strip()
+
+
 def _badges(all_: list) -> tuple[Badge, ...]:
-    """Before version 0.44 there was more in between: what the game says about it."""
+    """A name, your rank, how much of its bar is green, and what that bar says. Before version 0.44 there was more in between."""
     found = []
     for row in all_:
-        name = _texts(row[:1], 1) if isinstance(row, (list, tuple)) and len(row) > 2 else []
-        if name and isinstance(row[1], int) and isinstance(row[-1], (int, float)):
-            found.append(Badge(name[0], min(max(0, row[1]), len(RANKS) - 1), round(min(1, max(0, row[-1])), 4)))
+        if not isinstance(row, (list, tuple)) or not _texts(row[:1], 1) or len(row) < 3 or not isinstance(row[1], int):
+            continue
+        name, rank = row[0][:200], min(max(0, row[1]), len(RANKS) - 1)
+        part = next((one for one in row[2:] if isinstance(one, (int, float))), None)
+        text = next((one for one in reversed(row[2:]) if isinstance(one, str)), "")
+        if part is not None:
+            found.append(Badge(name, rank, round(min(1, max(0, part)), 4), _have(name, rank, text[:200])))
     return tuple(found)
 
 

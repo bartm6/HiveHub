@@ -512,7 +512,7 @@ class BadgeInfo(NamedTuple):
 
     gives: str  # "Convert Rate"
     amounts: tuple[str, ...]  # how much of that: "x1.3"
-    needs: tuple[str, ...]  # what you need for it: "1M Honey"
+    needs: tuple[str, ...]  # what you need for it, like the game writes that: "1M Honey"
 
 
 @dataclass(frozen=True)

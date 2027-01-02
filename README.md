@@ -379,8 +379,8 @@ folder, the macro knows it too. These facts come from the
 What is in this tab comes from your own game. So when the game gets something new to wear, a new badge or a new stat, it shows that too.
 The names in gear.json are to put it in the right place, and to repair a letter that was misread.
 
-Of a badge, only its name, your rank and how full its bar is come from your game. What it gives at every rank and what you need for that
-is the same for everybody, so that is in gear.json. A new badge needs a line there. These facts come from the
+Of a badge, only its name, your rank and how far you are come from your game. What it gives at every rank and what you need for that is the
+same for everybody, so that is in gear.json. A new badge needs a line there. These facts come from the
 [Bee Swarm Simulator Wiki](https://bee-swarm-simulator.fandom.com/wiki/Badges) (CC BY-SA).
 
 The pictures are png files with the name that is on the page. When there is none, it shows the first letters of that name.
@@ -421,8 +421,9 @@ keep what was there before.
 Everything for the tab Equipment comes in between, at moments that cost almost no time:
 
 - The Badge Menu is right after the Beequip Case. When Grid View is on, the macro turns that off, because only then it says the name of a
-  badge and your rank. In the end it's on again. It never clicks on anything else there. The game puts a text in front of the badges
-  where the mouse is, so the mouse is only there to scroll. All your ranks together have to be as many as the game says at the top.
+  badge, your rank and how far you are. In the end it's on again. It never clicks on anything else there. The game puts a text in front of
+  the badges where the mouse is, so the mouse is only there to scroll. All your ranks together have to be as many as the game says at the
+  top, and how much of a bar is green shows whether the number on it was misread.
 - What you wear and your vouchers are the round icons at the right of the hotbar. Your hive has to be closed for the walk to the storage,
   and then those are there. The mouse goes to each of them, and the game says what it is. The buffs that stay are in the top left corner,
   and those come back a moment after your hive closes.

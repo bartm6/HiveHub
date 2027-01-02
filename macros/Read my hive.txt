@@ -1752,15 +1752,16 @@ def case_beequips():
 # ---------- your badges
 
 # Without the check at Grid View, the Badge Menu says which badges you have. So when there is one, this takes it away, and puts it back in
-# the end. It only clicks there when it can read those words beside it, and never on anything else in that menu. Only the name and your
-# rank come from there, and how much of the bar is green. What a badge gives is the same for everybody, so HiveHub knows that already.
+# the end. It only clicks there when it can read those words beside it, and never on anything else in that menu. Only the name, your rank
+# and how far you are come from there. What a badge gives is the same for everybody, so HiveHub knows that already.
 
 cream = [255, 244, 223]  # behind what it says about a badge
 lime = [110, 255, 96]  # behind your rank, and how far you are with the next one
 to_go = [244, 108, 85]  # the rest of that bar
 badge_rows = [86 * s, cream, 228 * s]  # for see_through. A badge is 107 high, and the next one starts 114 below it. This is right before
 # its texts, so when something is in front of those, that badge isn't completely there
-badges = []  # [how far it is from the top of the menu, name, rank, how far you are with the next one from 0 to 1, whether it's sure]
+badges = []  # [how far it is from the top of the menu, name, rank, how far you are with the next one from 0 to 1, what it says about
+# that, whether it's sure about all of it]
 ranks = ["Junior", "Cadet", "Hotshot", "Ace", "Master", "Grandmaster"]  # the first one is for who doesn't have it yet
 badges_told = None  # "110 / 130 Badges" at the top of the menu is [110, 130]. Every badge has 5 ranks, and that counts all that you have
 badges_seen = False  # whether it went through all of the menu
@@ -1809,13 +1810,28 @@ def open_badges():
         close_side_panel()
     return False
 
+def same_part(text, green):
+    # Whether "1,263 / 5,000 Quests" is as much as the green of that bar. So that shows whether a number was misread
+    full = how_full(text)
+    return full is not None and abs(full - green) < 0.02
+
+def on_the_bar(p, top, green):
+    # What the bar of a badge says: "1,263 / 5,000 Quests", or "Complete! (Total: 14,689,536)". At the right of it is a ticket, until it's
+    # complete. Of a total and of a time the green says too little, so there two looks have to agree. Gives "" when it isn't sure.
+    words = part(p, 91 * s, top + 77 * s, (201 if green > 0.99 else 155) * s, 20 * s)
+    text = line(words) if green <= 0.99 else ""
+    if same_part(text, green):
+        return text
+    text = line(words, sure=True)
+    return text if green > 0.99 or ":" in text or same_part(text, green) else ""
+
 def badges_on(p, far):
     global badges
     # What a picture of that menu says about the badges that are completely on it. At the top of a badge is its name, and then your rank.
     # Your rank is also how many of the five boxes below that are green, and all of its bar is green or red. When one of those isn't
-    # right, something was in front of it, and then it can be better on the next picture.
+    # right, or that bar can't be read, something was in front of it, and then it can be better on the next picture.
     for top, high in rows_in(p, badge_rows):
-        if abs(high - 107 * s) > 4 * s or any(abs(top + far - one[0]) < 20 * s and one[4] for one in badges):
+        if abs(high - 107 * s) > 4 * s or any(abs(top + far - one[0]) < 20 * s and one[5] for one in badges):
             continue
         text = line(part(p, 84 * s, top + 3 * s, 216 * s, 30 * s))
         name, word = match(f"^(.*?) ?({'|'.join(ranks)})$", text) or [text, ""]
@@ -1825,12 +1841,14 @@ def badges_on(p, far):
                 rank = i + 1
         bar = part(p, 89 * s, top + 75.5 * s, 205 * s, 1)
         green, red = share(bar, lime, 40), share(bar, to_go, 40)
-        sure = word == ranks[rank] and green + red > 0.95
+        done = green / max(0.01, green + red)
+        says = on_the_bar(p, top, done)
+        sure = word == ranks[rank] and green + red > 0.95 and says != ""
         if word and not rank:
             rank = ranks.index(word)
         if match("[A-Za-z]{3}", name):
             others = [one for one in badges if abs(top + far - one[0]) > 20 * s]
-            badges = others + [[top + far, spelled(tidy(name)), rank, round(green / max(0.01, green + red), 3), sure]]
+            badges = others + [[top + far, spelled(tidy(name)), rank, round(done, 3), says, sure]]
 
 def last_badge(p, far):
     # whether the last one is on this picture. The first one starts 81.7 below the top of the menu
@@ -1844,7 +1862,7 @@ def badges_complete():
     return badges_seen and as_told and far[0] < 270 * s and all(after - before < 120 * s for before, after in zip(far, far[1:]))
 
 def sure_badges():
-    return len([one for one in badges if one[4]])
+    return len([one for one in badges if one[5]])
 
 def right_ranks():
     # whether all your ranks together are as many as the game says
@@ -1852,7 +1870,7 @@ def right_ranks():
 
 def show_badges():
     if badges:
-        add(Badges=[one[1:4] for one in sorted(badges)])
+        add(Badges=[one[1:5] for one in sorted(badges)])
 
 def collect_badges(second=False):
     # Goes through the whole Badge Menu. Reading it happens while the macro goes on.

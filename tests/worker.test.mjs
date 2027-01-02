@@ -148,7 +148,7 @@ test('what you wear, your badges and your stats', async () => {
     buffs: { 'Science Enhancement': 31 },
     items: [['Demon Mask', '+25% Pollen', '+35% Defense'], ['Petal Belt']],
     vouchers: [],
-    badges: [['Quest', 4, 0.2526]],
+    badges: [['Quest', 4, 0.2526, '1,263']],
     stats: [['Convert Rate', '6938%']],
   };
   const none = { buffs: null, items: null, vouchers: null, badges: null, stats: null }; // it never looked at that
